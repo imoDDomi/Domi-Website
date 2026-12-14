@@ -1,0 +1,40 @@
+# Edit and deploy
+
+## Local workflow
+
+Use Node.js 22.14 or newer and run `npm ci` once. The server commands below run in the foreground. Stop them with Ctrl+C.
+
+1. Run `npm run admin` on your workstation and open [127.0.0.1:4174](http://127.0.0.1:4174/). Use this numeric address because the editor checks the exact host.
+2. Select Projects, Career & education or Skills. Add, reorder, edit or remove entries. Keep at least one entry per section. The CV groups work experience before education. Order entries within each group.
+3. For public projects enter an HTTPS repository link. A private entry publishes its description without a link. A confidential entry also excludes uploads. Keep even the title, category and description generic. Use the built-in illustration or choose a still JPEG, PNG or WebP up to 5 MiB and 24 megapixels. Write useful alternative text.
+4. **Save & build** validates all sections, writes `content/portfolio.json` and refreshes `dist/`. **Preview saved site** opens the local result. Check it before deploying. Save changes to the source files in Git as appropriate.
+
+Uploads are re-encoded as WebP without embedded metadata. Uploading creates a file in `content/uploads/` before you save. Only referenced images are copied into a fresh build. Review unused files locally before committing. Keep a backup of the JSON and the images you use. Restore previous source files and rebuild to roll back.
+
+The editor listens only on IPv4 loopback, checks host and origin and uses a per-process request token for writes. Any user who can access that local service can edit the site. Use it on a trusted computer. Never forward port 4174, add it to a reverse proxy or publish the checkout. The editor needs no access to the NAS.
+
+## Nginx on Unraid
+
+1. Run `npm run build` after source changes. The output is intended for the root of `https://polohub.de/`. A build replaces the generated `dist/` directory.
+2. Back up the current site and Nginx configuration. Copy **only the contents of `dist/`** to an empty release directory on Unraid. Include the license files. Avoid merging with the old site, which can leave outdated personal material publicly accessible.
+3. For a dedicated linuxserver/nginx container, mount the release directory read-only at `/portfolio`. Copy [portfolio.inc](../deploy/portfolio.inc) to `/config/nginx/portfolio.inc`. Use [linuxserver.conf](../deploy/linuxserver.conf) as the dedicated site's `/config/nginx/site-confs/default.conf`, preserving custom domain, listener and TLS settings. If the server hosts multiple sites, adapt only the portfolio server block. Avoid duplicate default servers. The stock site config can return the homepage for missing URLs. The sample returns 404 and serves static files only.
+4. For the official Nginx image instead, mount the release read-only at `/usr/share/nginx/html`, [nginx.conf](../deploy/nginx.conf) at `/etc/nginx/conf.d/default.conf`, and the same [portfolio.inc](../deploy/portfolio.inc) at `/etc/nginx/portfolio.inc`. Verify actual paths, log and header settings using `nginx -T` inside the container. Run `nginx -t` before reloading. A bind mount of a directory replaced on the host can point at the old directory until the container is recreated.
+5. Forward only the static web server through the reverse proxy. Restrict direct access to the origin and use HTTPS throughout with valid certificates. Redirect HTTP to HTTPS at the public edge. Disable directory listing. Check the [privacy checklist](PRIVACY.md).
+6. Refresh cached HTML, CSS and JavaScript after deployment. Verify the home page, both legal pages, contact, project links and the absolute LinkedIn preview image. Check that `/admin/`, `/api/content`, `/content/portfolio.json` and `/.git/config` are unavailable. Keep the previous release available for rollback.
+
+## Motion and fallback behavior
+
+Scroll or use the station links to move the camera. On tall desktop screens the project panel stays in place while scrolling through the projects. The numbered controls, arrow keys and swipes also work. Choose a career entry or skill with a pointer, touch or keyboard. The cards update immediately. The gantry finishes its current stroke and sets any load down safely before changing stations. The guided tour waits for the main operations. Use Escape to leave the tour or the pause button to stop the animation.
+
+The renderer targets the display's pixel density up to 8,294,400 pixels (4K UHD). During movement it adjusts resolution to measured frame times and can simplify lighting under sustained load. When the camera stops at the infeed or skill station, slower devices can reuse the sharp background and redraw only the moving parts. Camera travel restores full depth rendering. Once the machine settles, the renderer smooths edges with extra samples where possible and stops requesting frames.
+
+Reduced motion, unavailable WebGL or a failed 3D module use a still of the same line. The browser selects a 1920 or 3840 pixel wide image. All career entries, skill ratings and project details are available without JavaScript.
+
+## Verification
+
+- `npm test` exercises the content rules, escaping, axis limits, phase ordering, rapid retargeting and adaptive resolution.
+- `npx playwright install chromium` and `npm run test:ui` run browser tests. Alternatively set `CHROMIUM_PATH` to an installed Chromium executable. Tests use disposable site copies on ephemeral loopback ports. No production service is contacted.
+- `npm run dev` builds and serves the static output at [127.0.0.1:4173](http://127.0.0.1:4173/). Rebuild after changing source files.
+- `npm run benchmark` runs the infeed and five camera moves in local Chromium at 1366 × 768. It reports WebGL frames submitted per second, the 95th percentile frame interval in milliseconds, average buffer width and draw calls. Run comparisons on the same machine and browser with other workloads stopped. The benchmark collects no data from visitors.
+
+If the machine geometry changes, run `npm run poster` with Chromium available. This regenerates both reduced-motion stills from the same Three.js scene.

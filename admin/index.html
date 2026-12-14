@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfolio editor · Dominik Polo</title>
+  <link rel="icon" href="/preview/media/mark.svg">
+  <link rel="stylesheet" href="/preview/assets/main-3d.css">
+  <link rel="stylesheet" href="/editor.css">
+  <script type="module" src="/editor.js"></script>
+</head>
+<body>
+  <header>
+    <div><strong>Portfolio editor</strong><span>Local only</span></div>
+    <div><a href="/preview/" target="_blank" rel="noopener noreferrer">Preview saved site ↗</a>
+      <button class="primary" type="button" id="save" disabled>Save &amp; build</button>
+    </div>
+  </header>
+  <main>
+    <p id="message" role="status">Loading portfolio…</p>
+    <div class="categories" role="group" aria-label="Portfolio section">
+      <button type="button" data-section="projects">Projects</button>
+      <button type="button" data-section="career">Career &amp; education</button>
+      <button type="button" data-section="skills">Skills</button>
+    </div>
+    <div class="columns">
+      <aside>
+        <div id="entries"></div>
+        <button id="add" type="button">+ Add entry</button>
+      </aside>
+      <div id="edit">
+        <h1>Edit entry</h1>
+        <form></form>
+        <div class="order">
+          <button type="button" id="up">Move up</button>
+          <button type="button" id="down">Move down</button>
+          <button type="button" id="delete">Delete</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" fill="none">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#243e31"/></pattern>
+    <linearGradient id="glass" x2="0.3" y2="1"><stop stop-color="#20352b"/><stop offset="1" stop-color="#0e1914"/></linearGradient>
+    <linearGradient id="green" x2="0" y2="1"><stop stop-color="#6df578" stop-opacity=".46"/><stop offset="1" stop-color="#6df578" stop-opacity=".03"/></linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="#0b1410"/>
+  <rect width="800" height="400" fill="url(#grid)" opacity=".75"/>
+  <g stroke="#6df578" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+    <rect x="103" y="45" width="594" height="310" rx="14" fill="url(#glass)" stroke="#486657" stroke-width="2"/>
+    <path d="M104 94H696" stroke="#486657" stroke-width="2"/>
+    <path d="M129 69h1m17 0h1m17 0h1" stroke-width="8"/>
+    <path d="M191 95V354" stroke="#446453" stroke-width="2"/>
+    <path d="M456 70H666" stroke="#42564b" stroke-width="9"/>
+    <path d="M132 124h28M219 124h42m173 0h35" stroke="#798d7e" stroke-width="8"/>
+    <path d="M279 124h138" stroke="#d4eadd" stroke-width="8"/>
+    <path d="M132 153h28M243 153h42m121 0h35" stroke="#798d7e" stroke-width="8"/>
+    <path d="M303 153h86" stroke="#6df578" stroke-width="8"/>
+    <path d="M132 182h28M243 182h42m162 0h35" stroke="#798d7e" stroke-width="8"/>
+    <path d="M303 182h127" stroke="#7dc0d7" stroke-width="8"/>
+    <path d="M132 211h28M219 211h42m134 0h35" stroke="#798d7e" stroke-width="8"/>
+    <path d="M279 211h99" stroke="#d4eadd" stroke-width="8"/>
+    <path d="M132 240h28M243 240h42m98 0h35" stroke="#798d7e" stroke-width="8"/>
+    <path d="M303 240h63" stroke="#6df578" stroke-width="8"/>
+    <path d="M132 269h28M267 269h42m149 0h35" stroke="#798d7e" stroke-width="8"/>
+    <path d="M327 269h114" stroke="#7dc0d7" stroke-width="8"/>
+    <path d="M132 298h28M243 298h42m159 0h35" stroke="#798d7e" stroke-width="8"/>
+    <path d="M303 298h124" stroke="#d4eadd" stroke-width="8"/>
+    <path d="M132 327h28M219 327h42m108 0h35" stroke="#798d7e" stroke-width="8"/>
+    <path d="M279 327h73" stroke="#6df578" stroke-width="8"/>
+    <path d="M528 144h120M528 188h76M528 232h64M528 276h102" stroke="#536f5d" stroke-width="8"/>
+    <path d="M229 225h162" stroke="#f4b474" stroke-dasharray="4 10"/>
+    <rect x="392" y="198" width="268" height="126" rx="10" fill="#122019"/>
+    <path d="M434 245l-16 16 16 16m54-32 16 16-16 16m-18-43-18 54m89-27 21 21 55-55" stroke-width="8"/>
+  </g>
+</svg>

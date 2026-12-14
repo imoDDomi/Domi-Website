@@ -1,0 +1,475 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import sharp from 'sharp';
+
+let editor, site, base, local, sandbox;
+async function serve(server) {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+// Exercise real uploads and builds only in a disposable copy.
+test.beforeAll(async () => {
+  sandbox = await mkdtemp(join(process.cwd(), '.build-test-'));
+  for (const dir of ['scripts', 'admin', 'content', 'media', 'assets', 'licenses', 'LICENSE', 'robots.txt']) {
+    await cp(dir, join(sandbox, dir), { recursive: true });
+  }
+  const load = (name) => import(pathToFileURL(join(sandbox, 'scripts', name + '.js')));
+  const { build } = await load('build');
+  const { localServer, preview } = await load('local');
+  const { admin } = await load('admin');
+  await build();
+  editor = localServer(admin);
+  site = localServer(preview);
+  local = await serve(editor);
+  base = await serve(site);
+});
+test.afterAll(async () => {
+  editor?.close();
+  site?.close();
+  if (sandbox) await rm(sandbox, { recursive: true, force: true });
+});
+
+async function audit(page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+}
+
+test('reduced motion, local assets, no tracking, navigation, both themes and legal notices', async ({
+  page,
+  context,
+}) => {
+  const external = [],
+    errors = [],
+    failed = [];
+  page.on('request', (req) => {
+    if (!req.url().startsWith(base + '/')) external.push(req.url());
+  });
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('response', (res) => {
+    if (res.status() >= 400) failed.push(res.url());
+  });
+  await page.goto(base);
+  await expect(page.locator('.model img')).toBeVisible();
+  await expect(page.locator('canvas')).not.toBeVisible();
+  await expect(page.locator('.tour')).not.toBeVisible();
+  await audit(page);
+  await page.locator('.theme').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await audit(page);
+  await page.locator('nav a[href="#skills"]').click();
+  await expect(page.locator('.skill')).toHaveCount(11);
+  for (const [title, level] of [
+    ['AI workflows', 4],
+    ['Databases', 3],
+    ['Docker & self-hosting', 4],
+  ]) {
+    const button = page.locator('.skill').filter({ hasText: title });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(button.locator('.lit')).toHaveCount(level);
+    await expect(page.locator('.phase')).toHaveText('Level ' + level + '/5');
+  }
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  expect(await context.cookies()).toEqual([]);
+  for (const name of ['impressum', 'datenschutz']) {
+    await page.locator(`footer a[href="./${name}.html"]`).click();
+    await expect(page.locator('address')).toContainText('kontakt@polohub.de');
+    await audit(page);
+    await page.getByText('← Back to portfolio').click();
+  }
+  expect({ external, errors, failed }).toEqual({ external: [], errors: [], failed: [] });
+});
+
+test('project keyboard controls wrap, with private work kept abstract', async ({ page }) => {
+  await page.goto(base + '/#projects');
+  await page.locator('.tabs button').first().focus();
+  for (let i = 1; i <= 5; i++) {
+    await page.keyboard.press('ArrowRight');
+    const card = page.locator('.project:visible');
+    await expect(card).toHaveId('project-' + ((i % 5) + 1));
+    await expect(page.locator('.tabs button[aria-pressed=true]')).toBeFocused();
+    if ([1, 4].includes(i)) {
+      await expect(card.locator('a')).toHaveCount(0);
+      await expect(card.locator('.private')).toBeVisible();
+    } else await expect(card.locator('a')).toHaveAttribute('href', /^https:\/\/github.com\/imoDDomi\//);
+  }
+  await page.keyboard.press('End');
+  await expect(page.locator('.project:visible .private')).toHaveText('Confidential work');
+  await page.keyboard.press('Home');
+  await page.getByRole('button', { name: 'Previous project' }).click();
+  await expect(page.locator('.project:visible')).toHaveId('project-5');
+});
+
+test('no JavaScript still exposes all content and contact links', async ({ browser }) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 375, height: 720 },
+  });
+  const page = await context.newPage();
+  await page.goto(base);
+  await expect(page.locator('.project:visible')).toHaveCount(5);
+  await expect(page.locator('.skill:visible')).toHaveCount(11);
+  await expect(page.locator('nav')).toBeVisible();
+  await expect(page.locator('a[href^="mailto:"]')).toBeVisible();
+  await expect(page.locator('.model img')).toBeVisible();
+  await context.close();
+});
+
+test('mobile menu, touch, swipe and short viewports', async ({ browser, browserName }) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  await page.goto(base);
+  await page.locator('.menu').tap();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.menu')).toBeFocused();
+  await page.locator('.menu').tap();
+  await page.locator('nav a[href="#projects"]').tap();
+  await expect(page.locator('nav')).toBeHidden();
+  if (browserName === 'chromium') {
+    const session = await context.newCDPSession(page);
+    for (const [type, x] of [
+      ['touchStart', 302],
+      ['touchMove', 90],
+      ['touchEnd', 0],
+    ]) {
+      await session.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 615 }] : [] });
+    }
+    await expect(page.locator('.project:visible')).toHaveId('project-2');
+  }
+  await page.locator('.menu').tap();
+  await page.locator('nav a[href="#skills"]').tap();
+  await page.locator('.skill').nth(3).tap();
+  await expect(page.locator('.reading')).toContainText('AI workflows');
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [412, 915],
+    [768, 1024],
+    [844, 390],
+    [851, 650],
+    [1024, 768],
+    [1280, 720],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready);
+    for (const id of ['home', 'projects', 'about', 'skills', 'contact']) {
+      const result = await page.evaluate(async (id) => {
+        const el = document.getElementById(id);
+        el.scrollIntoView({ behavior: 'instant' });
+        await new Promise(requestAnimationFrame);
+        const heading = el.querySelector('h1,h2').getBoundingClientRect();
+        const top = document.querySelector('.site-header').getBoundingClientRect().bottom;
+        const stage = document.querySelector('.gantry-explainer').getBoundingClientRect();
+        const canvas = document.querySelector('.factory-stage').getBoundingClientRect();
+        const mobile = innerWidth <= 900;
+        return [
+          document.documentElement.scrollWidth <= innerWidth,
+          heading.top >= top - 1 && heading.top < innerHeight,
+          (!mobile || heading.right <= canvas.left + 1 || heading.top >= canvas.bottom - 1) &&
+            (stage.width === 0 ||
+              heading.left >= stage.right - 1 ||
+              heading.right <= stage.left + 1 ||
+              heading.top >= stage.bottom - 1 ||
+              heading.bottom <= stage.top + 1),
+        ];
+      }, id);
+      expect(result, `${width} × ${height} #${id}`).toEqual([true, true, true]);
+    }
+  }
+  await context.close();
+});
+
+test('live WebGL, pause, scroll, interrupted tour and motion preference changes', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The software WebGL test targets Chromium.');
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(base);
+  await expect(page.locator('.model.live canvas:last-child')).toBeVisible();
+  await page.locator('.pause').click();
+  await expect(page.locator('.phase')).toHaveText('Paused');
+  await page.locator('.pause').click();
+  await page.locator('.tour').click();
+  await expect(page.locator('.stop-tour')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.stop-tour')).toHaveCount(0);
+  await expect(page.locator('#projects')).toHaveClass(/pinned/);
+  for (const i of [0, 2, 4, 1]) {
+    await page.evaluate((i) => {
+      const section = document.getElementById('projects');
+      const header = document.querySelector('header').offsetHeight;
+      scrollTo({
+        top: section.offsetTop - header + ((i + 0.5) / 5) * (section.offsetHeight - innerHeight + header),
+        behavior: 'instant',
+      });
+    }, i);
+    await expect(page.locator('.project:visible')).toHaveId('project-' + (i + 1));
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.model img')).toBeVisible();
+  await expect(page.locator('.pause')).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('.model.live')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('public server excludes editor and data, local editor rejects foreign requests', async ({ request }) => {
+  for (const path of [
+    '/admin',
+    '/admin/index.html',
+    '/api/content',
+    '/scripts/admin.js',
+    '/content/portfolio.json',
+    '/.git/config',
+    '/package.json',
+  ]) {
+    expect((await request.get(base + path)).status(), path).toBe(404);
+  }
+  for (const headers of [
+    { origin: 'https://example.com' },
+    { 'x-forwarded-host': 'polohub.de' },
+    { host: 'example.com' },
+  ]) {
+    expect((await request.get(local + '/api/content', { headers })).status()).toBe(403);
+  }
+  const { token, version, data } = await (await request.get(local + '/api/content')).json();
+  const headers = { origin: local, 'x-editor-token': token };
+  expect(
+    (
+      await request.post(local + '/api/content', { headers: { ...headers, 'if-match': 'stale' }, data })
+    ).status(),
+  ).toBe(409);
+  expect((await request.post(local + '/api/content', { headers: { origin: local }, data })).ok()).toBe(false);
+  expect(
+    (
+      await request.post(local + '/api/image', {
+        headers: { ...headers, 'content-type': 'image/png' },
+        data: 'wrong format',
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await request.post(local + '/api/image', {
+        headers: { ...headers, 'content-type': 'image/svg+xml' },
+        data: '<svg/>',
+      })
+    ).status(),
+  ).toBe(400);
+  expect((await (await request.get(local + '/api/content')).json()).version).toBe(version);
+});
+
+test('editor persists CV, levels, project, upload and removal in an isolated build', async ({
+  page,
+  request,
+}) => {
+  await page.goto(local);
+  await expect(page.locator('#entries button')).toHaveCount(5);
+  await audit(page);
+  await page.getByText('Career & education').click();
+  await page.getByLabel('Period').fill('2025 — Present');
+  await page.locator('[data-section=skills]').click();
+  await page.getByLabel('Level out of five').selectOption('2');
+  await page.locator('[data-section=projects]').click();
+  await page.getByText('Interface documentation').click();
+  await expect(page.locator('input[type=file], input[name=repo]')).toHaveCount(0);
+  await page.getByText('+ Add project').click();
+  await page.getByLabel('Title').fill('Test <project>');
+  await page.getByLabel('Description').fill('Preview with a local image.');
+  await page.getByLabel('Technologies or category').fill('Testing');
+  await page.getByLabel('Repository URL').fill('https://example.org/team/project');
+  const pixels = await sharp({ create: { width: 32, height: 18, channels: 3, background: 'green' } })
+    .withMetadata()
+    .png()
+    .toBuffer();
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: pixels });
+  await page.getByLabel('Image description').fill('Test thumbnail');
+  await page.getByText('Move up').click();
+  await page.locator('#save').click();
+  await expect(page.locator('#message')).toContainText('Saved locally');
+  await page.reload();
+  await expect(page.locator('#entries button').nth(4)).toHaveText('Test <project>');
+  await page.goto(local + '/preview/');
+  await expect(page.locator('.period').first()).toHaveText('2025 — Present');
+  await expect(page.locator('.skill').first()).toHaveAttribute('data-level', '2');
+  await page.locator('.tabs button').nth(4).click();
+  await expect(page.locator('.project:visible a')).toHaveAttribute(
+    'href',
+    'https://example.org/team/project',
+  );
+  const path = await page.getByAltText('Test thumbnail').getAttribute('src');
+  const url = new URL(path, base);
+  const bytes = await (await request.get(url.href)).body();
+  const meta = await sharp(bytes).metadata();
+  expect(meta.format).toBe('webp');
+  expect(meta.exif).toBeUndefined();
+  await page.goto(local);
+  await page.getByText('Test <project>').click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByText('Delete').click();
+  await page.locator('#save').click();
+  await expect(page.locator('#message')).toContainText('Saved locally');
+  expect((await request.get(url.href)).status()).toBe(404);
+});
+
+test('missing 3D module leaves navigation, skill ratings and the still usable', async ({ page }) => {
+  await page.route('**/factory-3d.js', (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(base);
+  await expect(page.locator('.model img')).toBeVisible();
+  await expect(page.locator('.pause')).toBeHidden();
+  await page.locator('nav a[href="#skills"]').click();
+  await page.locator('.skill').nth(3).click();
+  await expect(page.locator('.reading')).toContainText('AI workflows');
+  await expect(page.locator('.phase')).toHaveText('Level 4/5');
+});
+
+test('one continuous line carries real loads through CNC, career and the selected rating', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The software WebGL test targets Chromium.');
+  test.setTimeout(90000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1060, height: 724 });
+  // Expose the scene only in this test page, keeping production globals clean.
+  await page.route('**/assets/main-3d.js', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body: (await response.text()) + '\nwindow.readModel = () => machine?.inspect();',
+    });
+  });
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto(base);
+  await page.waitForSelector('.model.live');
+  const start = await page.evaluate(() => {
+    window.samples = [];
+    const sample = () => {
+      const frame = window.readModel();
+      if (frame) window.samples.push(frame);
+      requestAnimationFrame(sample);
+    };
+    sample();
+    return window.samples[0];
+  });
+  expect(start.position[0]).toBeLessThan(-15);
+  const visit = (id) =>
+    page.evaluate((id) => document.getElementById(id).scrollIntoView({ behavior: 'instant' }), id);
+  const settle = async (phase, stop) => {
+    await page.waitForFunction(
+      ([phase, stop]) => {
+        const s = window.samples.at(-1);
+        return s.phase === phase && Math.abs(s.progress - stop) < 0.001;
+      },
+      [phase, stop],
+      { timeout: 24000 },
+    );
+    return page.evaluate(() => window.samples.at(-1));
+  };
+  await visit('projects');
+  await page.locator('.tabs button').nth(1).click();
+  const project = await settle('Clamped', 1);
+  expect(project.x).toBeCloseTo(1.8);
+  expect(project.position[0]).toBeCloseTo(5.3, 0);
+  await visit('about');
+  await page.locator('.milestone').nth(1).focus();
+  const career = await settle('Presenting', 2);
+  expect(career.held).toBe('career');
+  expect(career.selected).toBe(1);
+  expect(career.position[0]).toBeGreaterThan(project.position[0]);
+  await visit('skills');
+  await page.locator('.skill').nth(3).focus();
+  const gauge = await settle('Measured', 3);
+  expect(gauge.skill).toBe(3);
+  expect(gauge.gauge).toBeCloseTo(17.03);
+  expect(gauge.position[0]).toBeGreaterThan(career.position[0]);
+  await visit('contact');
+  const end = await settle('Online', 4);
+  expect(end.position[0]).toBeGreaterThan(gauge.position[0]);
+  await visit('home');
+  await page.waitForFunction(() => window.samples.at(-1).position[0] < -15);
+  const stats = await page.evaluate(() => ({
+    collisions: window.samples.flatMap((frame) => frame.collisions).slice(0, 5),
+    phases: [...new Set(window.samples.map((frame) => frame.phase))],
+    carried: [...new Set(window.samples.map((frame) => frame.held))],
+    between: [0, 1, 2, 3].map((i) =>
+      window.samples.some((s) => s.progress > i + 0.2 && s.progress < i + 0.8),
+    ),
+  }));
+  expect(stats.collisions).toEqual([]);
+  expect(stats.phases).toEqual(
+    expect.arrayContaining(['Opening CNC', 'Unloading', 'Transfer', 'Indexing', 'Measuring']),
+  );
+  expect(stats.carried).toEqual(expect.arrayContaining(['project', 'career', 'skill']));
+  expect(stats.between).toEqual([true, true, true, true]);
+  expect(errors).toEqual([]);
+});
+
+test('high-density displays keep a sharp hall, skill display and reduced-motion still', async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'The software WebGL test targets Chromium.');
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    reducedMotion: 'no-preference',
+    hasTouch: true,
+  });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { value: 2 }));
+    await page.goto(base);
+    const background = page.locator('.hall-backdrop');
+    const canvas = page.locator('#factory-canvas');
+    await expect(background).toBeVisible({ timeout: 15000 });
+    await expect(background).toHaveJSProperty('width', 1170);
+    await page.locator('.pause').click();
+    await expect(background).toHaveCount(0);
+    await expect(canvas).toHaveJSProperty('width', 1170);
+    await page.locator('.pause').click();
+    await page.evaluate(() => {
+      document.getElementById('skills').scrollIntoView({ behavior: 'instant' });
+      document.querySelectorAll('.skill')[3].focus({ preventScroll: true });
+    });
+    await expect(page.locator('.phase')).toHaveText('Level 4/5');
+    await expect(page.locator('.hud-live-text')).toContainText('Measured', { timeout: 21000 });
+    await expect(canvas).toHaveJSProperty('width', 1170);
+    await page.locator('.theme').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(background).toHaveCount(0);
+    await page.setViewportSize({ width: 1000, height: 670 });
+    await page.waitForFunction(() =>
+      document.querySelector('.model img').currentSrc.endsWith('/gantry-4k.webp'),
+    );
+    await page.locator('.model img').evaluate((image) => image.decode());
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});

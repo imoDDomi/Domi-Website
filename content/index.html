@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dominik Polo — Industrial Software Developer</title>
+  <meta name="description" content="Industrial software developer in Kempten, Germany. Explore my work in PLC and NC programming, machine interfaces, Python and industrial automation.">
+  <meta name="theme-color" content="#090d0b">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="https://polohub.de/">
+  <meta property="og:url" content="https://polohub.de/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Dominik Polo — Industrial Software Developer">
+  <meta property="og:description" content="I program industrial gantries and build tools for the engineers who work with them. Explore my projects, career and skills.">
+  <meta property="og:image" content="https://polohub.de/media/social-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Dominik Polo, industrial software developer in Kempten, Germany">
+  <link rel="icon" href="./media/mark.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/manrope-latin-wght-normal-DHIcAJRg.woff2">
+  <link rel="stylesheet" href="./assets/main-3d.css">
+  <script type="module" src="./assets/main-3d.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="factory-stage model" aria-hidden="true">
+    <img width="1920" height="1080" src="./media/gantry.webp" alt="" fetchpriority="high"
+         srcset="./media/gantry.webp 1920w, ./media/gantry-4k.webp 3840w"
+         sizes="(max-width: 900px) 100vw, max(100vw, 177.78vh)">
+    <canvas id="factory-canvas"></canvas>
+  </div>
+  <div class="stage-scrim" aria-hidden="true"></div>
+
+  <header class="site-header glass-panel">
+    <a class="identity" href="#home" aria-label="dp. Dominik Polo, home">
+      <span class="brand-mark" aria-hidden="true">dp<span>.</span></span>
+      <span class="brand-name">DOMINIK<br>POLO</span>
+    </a>
+
+    <nav id="navigation" aria-label="Main navigation">
+      <a href="#projects"><span class="step-num" aria-hidden="true">02</span> Projects</a>
+      <a href="#about"><span class="step-num" aria-hidden="true">03</span> Career</a>
+      <a href="#skills"><span class="step-num" aria-hidden="true">04</span> Skills</a>
+      <a href="#contact"><span class="step-num" aria-hidden="true">05</span> Contact</a>
+    </nav>
+
+    <div class="nav-actions">
+      <button class="tour-btn tour" hidden aria-label="Start guided tour" type="button" aria-pressed="false" title="Start hands-free guided 3D tour">
+        <span class="status-dot"></span><span class="tour-icon" aria-hidden="true">▷</span><span class="tour-label">Guided Tour</span>
+      </button>
+      <button class="theme-toggle theme" hidden type="button" aria-label="Switch to light theme" title="Switch color theme">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+        </svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M20 14A8.5 8.5 0 0 1 10 4 8.5 8.5 0 1 0 20 14Z"/>
+        </svg>
+      </button>
+      <a class="contact-nav" href="#contact">
+        Contact
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 19 19 5M5 5h14v14" stroke="currentColor" stroke-width="1.6"/>
+        </svg>
+      </a>
+      <button class="menu-toggle menu" hidden type="button" aria-expanded="false" aria-controls="navigation" aria-label="Open navigation">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <aside class="gantry-explainer glass-panel" hidden>
+    <div class="explainer-top reading">
+      <span class="explainer-title"><span class="status-dot"></span><strong>Live 3D Automation Line</strong></span>
+      <span class="explainer-phase phase">Ready</span>
+    </div>
+    <p class="explainer-desc"></p>
+  </aside>
+
+  <main id="main" class="line-narrative">
+    <section class="line-section hero-section" id="home" aria-labelledby="hero-heading">
+      <div class="hero-content">
+        <div class="eyebrow">
+          <span class="status-dot"></span>
+          KEMPTEN, GERMANY
+          <span class="eyebrow-line"></span>
+          STATION 01 / INTRO
+        </div>
+        <h1 id="hero-heading">Industrial<br>software<br><span>developer.</span></h1>
+        <p class="hero-lead">
+          I’m <strong>Dominik Polo.</strong> I program linear loading gantries — from SINUMERIK NC and PLC logic to operator interfaces.
+        </p>
+        <p class="hero-sub">
+          I also build Python tools that automate routine work for engineers.
+        </p>
+        <div class="hero-actions">
+          <a class="cta-primary" href="#projects">
+            Explore my work
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="m5 5 14 14M5 19h14V5" stroke="currentColor" stroke-width="1.8"/>
+            </svg>
+          </a>
+          <a class="cta-secondary" href="#about">Experience &amp; Career</a>
+        </div>
+
+        <figure class="operator-badge glass-panel">
+          <div class="operator-avatar-frame">
+            <img src="./media/dominik-graphite.webp" width="800" height="800" alt="Portrait of Dominik Polo, smiling, with glasses and short hair" fetchpriority="high">
+          </div>
+          <figcaption>
+            <strong>Dominik Polo</strong>
+            <span class="operator-role">Industrial Software Developer</span>
+            <span class="operator-tags">PLC · NC · HMI · PYTHON</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="line-section projects-section" id="projects" aria-labelledby="projects-heading">
+      <div class="projects-sticky">
+        <div class="projects-dock glass-panel">
+          <div class="dock-header">
+            <h2 class="dock-tag" id="projects-heading"><span class="status-dot"></span>Station 02 · Projects</h2>
+            <span class="dock-status"></span>
+          </div>
+          <div class="dock-card-stage project-list">{{projects}}</div>
+          <div class="dock-footer pager" hidden>
+            <div class="pallet-tabs tabs" role="group" aria-label="Choose a project">{{tabs}}</div>
+            <div class="pallet-arrows">
+              <button type="button" class="arrow-btn prev" aria-label="Previous project">←<span> Previous</span></button>
+              <button type="button" class="arrow-btn next" aria-label="Next project"><span>Next </span>→</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="line-section about-section" id="about" aria-labelledby="about-heading">
+      <div class="station-panel-wide glass-panel">
+        <span class="eyebrow"><span class="status-dot"></span>Station 03 / Career</span>
+        <h2 id="about-heading">Experience<br><span>&amp; education.</span></h2>
+        <p class="skills-hint live-instruction" hidden>Select a milestone to bring its carrier to the gantry.</p>
+        {{career}}
+      </div>
+    </section>
+
+    <section class="line-section skills-section" id="skills" aria-labelledby="skills-heading">
+      <div class="station-panel-wide glass-panel">
+        <span class="eyebrow"><span class="status-dot"></span>Station 04 / Skills</span>
+        <h2 id="skills-heading">What I’ve<br><span>learned.</span></h2>
+        <p class="skills-hint">Self-ratings from 1 (learning) to 5 (expert). <span class="live-instruction" hidden>Select a skill to move its display to the matching position.</span></p>
+        <div class="skills-matrix">{{skills}}</div>
+      </div>
+    </section>
+
+    <section class="line-section contact-section" id="contact" aria-labelledby="contact-heading">
+      <div class="dispatch-card glass-panel">
+        <span class="eyebrow"><span class="status-dot"></span> STATION 05 / CONTACT</span>
+        <h2 id="contact-heading">Let’s talk automation.</h2>
+        <a class="dispatch-email" href="mailto:kontakt@polohub.de">
+          kontakt@polohub.de
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 19 19 5M5 5h14v14" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </a>
+
+        <div class="dispatch-links">
+          <a class="dispatch-pill" href="https://github.com/imoDDomi" target="_blank" rel="noopener noreferrer">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+          <a class="dispatch-pill" href="https://www.instagram.com/imoddomi/" target="_blank" rel="noopener noreferrer">Instagram <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+        </div>
+
+        <footer class="dispatch-footer">
+          <span>© 2026 Dominik Polo · Kempten, Germany</span>
+          <div>
+            <a href="./impressum.html">Legal notice (Impressum)</a>
+            <a href="./datenschutz.html">Privacy (Datenschutz)</a>
+            <a href="#home">Back to top ↑</a>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Intuitive Station Bar & Continuous Scroll Progress -->
+  <div class="director-hud glass-panel" role="region" aria-label="Portfolio sections">
+    <div class="hud-progress-track" aria-hidden="true"><div class="hud-progress-fill progress"></div></div>
+    <div class="hud-stations">
+      <a class="hud-station-btn is-active" href="#home"><b>01</b> Intro</a>
+      <a class="hud-station-btn" href="#projects"><b>02</b> Projects</a>
+      <a class="hud-station-btn" href="#about"><b>03</b> Career</a>
+      <a class="hud-station-btn" href="#skills"><b>04</b> Skills</a>
+      <a class="hud-station-btn" href="#contact"><b>05</b> Contact</a>
+    </div>
+    <div class="hud-controls">
+      <div class="hud-live-status" aria-hidden="true">
+      <span class="status-dot"></span>
+      <span class="hud-live-text">Industrial automation · Kempten, Germany</span>
+      </div>
+      <button class="pause" type="button" hidden aria-label="Pause animation" title="Pause animation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="sr-only" role="status" id="status"></div>
+</body>
+</html>

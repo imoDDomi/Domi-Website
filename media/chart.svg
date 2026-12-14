@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" fill="none">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#243e31"/></pattern>
+    <linearGradient id="glass" x2="0.3" y2="1"><stop stop-color="#20352b"/><stop offset="1" stop-color="#0e1914"/></linearGradient>
+    <linearGradient id="green" x2="0" y2="1"><stop stop-color="#6df578" stop-opacity=".46"/><stop offset="1" stop-color="#6df578" stop-opacity=".03"/></linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="#0b1410"/>
+  <rect width="800" height="400" fill="url(#grid)" opacity=".75"/>
+  <g stroke="#6df578" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+    <rect x="103" y="45" width="594" height="310" rx="14" fill="url(#glass)" stroke="#486657" stroke-width="2"/>
+    <path d="M104 94H696" stroke="#486657" stroke-width="2"/>
+    <path d="M129 69h1m17 0h1m17 0h1" stroke-width="8"/>
+    <path d="M136 130H663M136 187H663M136 244H663M136 301H663" stroke="#3a5645" stroke-dasharray="5 9" stroke-width="2"/>
+    <path d="M136 304L180 272 201 283 298 202 347 232 405 177 463 200 490 172 535 212 627 134 664 146V323H136" fill="url(#green)" stroke="none"/>
+    <path d="M136 304L180 272 201 283 298 202 347 232 405 177 463 200 490 172 535 212 627 134 664 146" stroke-width="6"/>
+    <circle cx="627" cy="134" r="10" fill="#6df578"/>
+    <path d="M136 280L270 250 375 214 520 227 665 173" stroke="#e0e9de" stroke-dasharray="7 12"/>
+  </g>
+</svg>

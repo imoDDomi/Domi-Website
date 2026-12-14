@@ -1,0 +1,3 @@
+# Keep legal pages crawlable so search engines can read their noindex metadata.
+User-agent: *
+Disallow:

@@ -1,0 +1,136 @@
+{
+  "projects": [
+    {
+      "title": "NC Editor Standalone",
+      "stack": "Python · Qt",
+      "description": "A desktop tool for Siemens NC programs. It checks brackets and renumbers lines and IDs across multiple files in one pass.",
+      "visibility": "public",
+      "repo": "https://github.com/imoDDomi/NC-Editor",
+      "art": "editor"
+    },
+    {
+      "title": "CNC tools for VS Code",
+      "stack": "JavaScript · TypeScript",
+      "description": "An editor extension that flags NC syntax errors while you work, without switching to a separate application.",
+      "visibility": "private",
+      "art": "extension"
+    },
+    {
+      "title": "Stonkarr",
+      "stack": "Python · Docker · AI",
+      "description": "A self-hosted assistant that turns market data and news into a daily briefing and records forecasts for later review.",
+      "visibility": "public",
+      "repo": "https://github.com/imoDDomi/Stonkarr",
+      "art": "chart"
+    },
+    {
+      "title": "Meme & Stats Bot",
+      "stack": "Python · Discord",
+      "description": "A chat bot that posts a daily meme and plots gaming expenses so friends can compare their spending over time.",
+      "visibility": "public",
+      "repo": "https://github.com/imoDDomi/CS50_Final_Project_Discord_Bot",
+      "art": "bot"
+    },
+    {
+      "title": "Interface documentation",
+      "stack": "Industrial automation",
+      "description": "An internal tool that generates a first draft of the documentation describing how machines and automation systems communicate.",
+      "visibility": "confidential",
+      "art": "document"
+    }
+  ],
+  "career": [
+    {
+      "kind": "Experience",
+      "period": "2022 — Present",
+      "title": "Automation software developer",
+      "organization": "Liebherr Automation Systems · Germany",
+      "description": "I program and commission linear gantries and robots, mainly with Siemens controls. I also connect machines to manufacturing execution systems (MES)."
+    },
+    {
+      "kind": "Experience",
+      "period": "2019 — 2020",
+      "title": "Commissioning engineer",
+      "organization": "Liebherr Automation Systems · Germany",
+      "description": "I commissioned the electrical systems and software of industrial machines and automated production lines in Europe and the US."
+    },
+    {
+      "kind": "Experience",
+      "period": "2015 — 2019",
+      "title": "Industrial electrical apprenticeship",
+      "organization": "Liebherr Automation Systems / Verzahntechnik · Germany",
+      "description": "I trained in industrial electrical systems with a focus on automation."
+    },
+    {
+      "kind": "Education",
+      "period": "2023 — 2024",
+      "title": "CS50x · Introduction to Computer Science",
+      "organization": "Harvard University · Online course",
+      "description": "I completed coursework in algorithms, data structures and web development using C, Python, SQL and JavaScript."
+    },
+    {
+      "kind": "Education",
+      "period": "2020 — 2023",
+      "title": "State-certified technical engineer",
+      "organization": "Johann-Bierwirth-Schule · Memmingen",
+      "description": "I earned my qualification in a three-year part-time program while working in commissioning and later in software development."
+    }
+  ],
+  "skills": [
+    {
+      "title": "PLC programming",
+      "level": 5,
+      "description": "Control sequences for gantries, robots and conveyor systems."
+    },
+    {
+      "title": "NC programming",
+      "level": 5,
+      "description": "SINUMERIK motion programs, position calculations and cycle time optimization."
+    },
+    {
+      "title": "HMI design",
+      "level": 4,
+      "description": "Operator screens and machine controls built with Siemens tools."
+    },
+    {
+      "title": "AI workflows",
+      "level": 4,
+      "description": "Applying language models to coding, research and automated briefings."
+    },
+    {
+      "title": "Docker & self-hosting",
+      "level": 4,
+      "description": "Running containerized services on two NAS systems with Unraid and TrueNAS SCALE."
+    },
+    {
+      "title": "Python",
+      "level": 3,
+      "description": "Desktop tools and scripts that automate repetitive engineering tasks."
+    },
+    {
+      "title": "Qt",
+      "level": 3,
+      "description": "Building desktop interfaces with Qt Designer, Design Studio and PySide6."
+    },
+    {
+      "title": "Databases",
+      "level": 3,
+      "description": "Working with SQL to organize, query and update application data."
+    },
+    {
+      "title": "JavaScript & TypeScript",
+      "level": 2,
+      "description": "NC editor extensions and interactive web interfaces."
+    },
+    {
+      "title": "HTML & CSS",
+      "level": 2,
+      "description": "Responsive websites and styling for desktop applications."
+    },
+    {
+      "title": "C#",
+      "level": 1,
+      "description": "Learning the foundations of application development with C#."
+    }
+  ]
+}

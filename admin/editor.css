@@ -1,0 +1,176 @@
+:root {
+  --panel: var(--surface-chip);
+  --edge: var(--line-strong);
+  --tint: var(--accent-dim);
+  --subtle: var(--text-soft);
+  --accent: var(--green);
+  line-height: 1.6;
+}
+button {
+  background: transparent;
+}
+button.primary {
+  background: var(--green);
+  color: #0a1a0e;
+}
+p {
+  margin: 0;
+}
+body {
+  max-width: 1080px;
+  margin: auto;
+  padding: 0 24px 60px;
+}
+header,
+header div,
+.categories,
+.order {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+header {
+  min-height: 84px;
+  padding: 18px 0;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+header strong {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+header span {
+  font: 12px var(--mono);
+  color: var(--accent);
+}
+header a {
+  font-size: 14px;
+  padding: 10px 0;
+}
+header a:hover {
+  color: var(--accent);
+}
+button {
+  padding: 9px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 650;
+}
+button:not(.primary):is(:enabled:hover, [aria-pressed='true']) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--tint);
+}
+button:disabled {
+  opacity: 0.55;
+}
+#message {
+  padding-block: 18px;
+  color: var(--subtle);
+  font-size: 14px;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+}
+#message.error,
+#delete {
+  color: #ffa295;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 30px;
+  margin-top: 24px;
+}
+#entries {
+  display: grid;
+  gap: 6px;
+}
+#entries button {
+  text-align: left;
+  background: var(--panel);
+  min-height: 48px;
+}
+#add {
+  margin-top: 16px;
+  width: 100%;
+  border-style: dashed;
+}
+#edit {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: clamp(18px, 3vw, 36px);
+  border-radius: 16px;
+}
+h1 {
+  margin: 0 0 24px;
+  font-size: 27px;
+  letter-spacing: -0.035em;
+}
+form {
+  display: grid;
+  gap: 18px;
+}
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+input,
+textarea,
+select {
+  font: 16px/1.5 var(--sans);
+  width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--bg);
+  color: var(--text);
+}
+textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+form p {
+  color: var(--muted);
+  font-size: 14px;
+}
+form img {
+  max-width: 100%;
+  max-height: 220px;
+}
+.order {
+  margin-top: 30px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  gap: 8px;
+}
+#delete {
+  margin-left: auto;
+}
+@media (max-width: 720px) {
+  body {
+    padding-inline: 16px;
+  }
+  .columns {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .categories {
+    gap: 6px;
+  }
+  button {
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  form,
+  label,
+  #edit {
+    min-width: 0;
+  }
+}

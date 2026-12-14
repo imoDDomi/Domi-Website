@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" fill="none">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#243e31"/></pattern>
+    <linearGradient id="glass" x2="0.3" y2="1"><stop stop-color="#20352b"/><stop offset="1" stop-color="#0e1914"/></linearGradient>
+    <linearGradient id="green" x2="0" y2="1"><stop stop-color="#6df578" stop-opacity=".46"/><stop offset="1" stop-color="#6df578" stop-opacity=".03"/></linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="#0b1410"/>
+  <rect width="800" height="400" fill="url(#grid)" opacity=".75"/>
+  <g stroke="#6df578" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+    <rect x="135" y="58" width="371" height="172" rx="28" fill="url(#glass)" stroke="#557763"/>
+    <path d="M170 100H422M170 136H381M170 174H271" stroke="#d3e6dc" stroke-width="11"/>
+    <rect x="321" y="135" width="347" height="205" rx="28" fill="url(#glass)"/>
+    <path d="M372 279v-49m46 49v-85m46 85v-58m46 58V177m46 102v-69m46 69v-95" stroke-width="19"/>
+    <path d="M364 309H626" stroke="#72957e"/>
+  </g>
+</svg>
