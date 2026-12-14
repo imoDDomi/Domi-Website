@@ -169,10 +169,12 @@ function showMode(state) {
   const offset = keepStation ? scrollY - layout[active].top : 0;
   root.dataset.line = state;
   $('.model').classList.toggle('live', live);
-  sceneMode.hidden = !mobile.matches || state === 'loading';
-  sceneMode.setAttribute('aria-pressed', String(live));
-  sceneMode.textContent = live ? '3D on' : state === 'failed' ? 'Retry 3D' : 'Start 3D';
-  sceneMode.title = live ? 'Use stills instead of animation' : 'Start 3D animation';
+  if (sceneMode) {
+    sceneMode.hidden = !mobile.matches || state === 'loading';
+    sceneMode.setAttribute('aria-pressed', String(live));
+    sceneMode.textContent = live ? '3D on' : state === 'failed' ? 'Retry 3D' : 'Start 3D';
+    sceneMode.title = live ? 'Use stills instead of animation' : 'Start 3D animation';
+  }
   all('.live-instruction').forEach((el) => (el.hidden = !live));
   pause.hidden = !live;
   tour.hidden = !live || reduced.matches;
@@ -223,7 +225,7 @@ async function mountScene() {
     failed(error);
   }
 }
-sceneMode.addEventListener('click', () => {
+sceneMode?.addEventListener('click', () => {
   mobileChoice = !machine;
   mountScene();
 });
@@ -554,7 +556,7 @@ window.addEventListener('pageshow', (event) => {
 });
 mobile.addEventListener('change', () => {
   if (mobileChoice !== undefined && wantsLive() !== !!machine) mountScene();
-  else sceneMode.hidden = !mobile.matches || root.dataset.line === 'loading';
+  else if (sceneMode) sceneMode.hidden = !mobile.matches || root.dataset.line === 'loading';
 });
 reduced.addEventListener('change', () => {
   mobileChoice = undefined;
@@ -565,7 +567,7 @@ chooseCareer(0);
 chooseSkill(0);
 measure();
 // A slow or blocked font must not keep the phone on the initial poster.
-const startImmediately = mobile.matches;
+const startImmediately = mobile.matches || matchMedia('(pointer: coarse) and (hover: none)').matches;
 if (startImmediately) mountScene();
 document.fonts.ready.then(() => {
   measure();

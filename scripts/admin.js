@@ -75,6 +75,9 @@ async function save(req, res) {
 }
 
 export async function admin(req, res, path) {
+  if (path === '/preview/assets/main-3d.css') {
+    return file(res, fileURLToPath(new URL('../assets/main-3d.css', import.meta.url)));
+  }
   if (path.startsWith('/preview/')) return preview(req, res, path.slice('/preview'.length));
   if (req.method === 'GET') {
     if (path === '/api/content') {

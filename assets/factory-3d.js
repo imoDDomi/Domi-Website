@@ -30,7 +30,17 @@ const compactShots = [
 ];
 export function createFactory3DScene(
   canvasEl,
-  { projects, milestones, skills, onTelemetry, onFailure, mobileMq, poster = false },
+  {
+    projects,
+    milestones,
+    skills,
+    onTelemetry,
+    onFailure,
+    mobileMq = matchMedia(
+      '(max-width: 900px), (max-width: 1024px) and (max-height: 550px) and (pointer: coarse)',
+    ),
+    poster = false,
+  },
 ) {
   const controller = createMotion(projects.length, milestones.length, skills[0].level);
   const gantry = controller.state;
@@ -38,8 +48,10 @@ export function createFactory3DScene(
   const isMobileInit = mobileMq.matches;
 
   // CPU core count says little about a phone's WebGL memory budget. Avoid
-  // allocating the shadow map, reflection probe and MSAA buffer on touch screens.
-  const phone = !poster && isMobileInit && matchMedia('(pointer: coarse)').matches;
+  // allocating the shadow map, reflection probe and MSAA buffer on touch screens,
+  // including iOS devices requesting the desktop viewport.
+  const touchOnly = matchMedia('(pointer: coarse) and (hover: none)').matches;
+  const phone = !poster && (touchOnly || (isMobileInit && matchMedia('(pointer: coarse)').matches));
   const lowPower = !poster && (navigator.hardwareConcurrency <= 4 || phone);
   let renderer;
   try {

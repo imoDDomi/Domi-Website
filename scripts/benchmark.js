@@ -13,7 +13,7 @@ try {
     viewport: { width: 1366, height: 768 },
     reducedMotion: 'no-preference',
   });
-  await page.route('**/assets/factory-3d.js', async (route) => {
+  await page.route('**/assets/factory-3d*.js', async (route) => {
     const response = await route.fetch();
     const code = await response.text();
     const render = 'renderer.render(scene, camera);';

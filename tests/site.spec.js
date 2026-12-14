@@ -330,7 +330,7 @@ test('editor persists CV, levels, project, upload and removal in an isolated bui
 });
 
 test('missing 3D module leaves navigation, skill ratings and the still usable', async ({ page }) => {
-  await page.route('**/factory-3d.js', (route) => route.abort());
+  await page.route('**/factory-3d*.js', (route) => route.abort());
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(base);
   await expect(page.locator('.model img')).toBeVisible();
@@ -343,7 +343,7 @@ test('missing 3D module leaves navigation, skill ratings and the still usable', 
 
 // Expose the scene only in the test page, keeping production globals clean.
 async function observeScene(page) {
-  await page.route('**/assets/main-3d.js', async (route) => {
+  await page.route('**/assets/main-3d*.js', async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,

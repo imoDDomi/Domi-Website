@@ -6,7 +6,7 @@ import { writeFile } from 'node:fs/promises';
 import { build } from './build.js';
 import { localServer, preview } from './local.js';
 
-await build();
+const manifest = await build();
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
   args: ['--enable-unsafe-swiftshader'],
@@ -21,11 +21,12 @@ try {
     if (frames.length % 30 === 0) console.log('Rendered ' + frames.length + ' preview frames.');
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
-  const data = await page.evaluate(async () => {
+  const factoryUrl = '/' + manifest['assets/factory-3d.js'];
+  const data = await page.evaluate(async (moduleUrl) => {
     await document.fonts.ready;
     const canvas = document.querySelector('#factory-canvas');
     canvas.parentElement.classList.add('live');
-    const { createFactory3DScene } = await import('/assets/factory-3d.js');
+    const { createFactory3DScene } = await import(moduleUrl);
     const mobileMq = { matches: false };
     const scene = createFactory3DScene(canvas, {
       poster: true,
@@ -45,7 +46,7 @@ try {
     for (let stop = 1; stop <= 4; stop++) image.push(await scene.posterImage(2 / 3, stop));
     scene.dispose();
     return image;
-  });
+  }, factoryUrl);
   const preview = await sharp(frames, { join: { animated: true } })
     .webp({ loop: 1, delay: frames.map(() => 40), quality: 82, minSize: true })
     .toBuffer();
