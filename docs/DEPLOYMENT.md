@@ -28,7 +28,9 @@ Scroll or use the station links to move the camera. On tall desktop screens the 
 
 The renderer targets the display's pixel density up to 8,294,400 pixels (4K UHD). During movement it adjusts resolution to measured frame times and can simplify lighting under sustained load. When the camera stops at the infeed or skill station, slower devices can reuse the sharp background and redraw only the moving parts. Camera travel restores full depth rendering. Once the machine settles, the renderer smooths edges with extra samples where possible and stops requesting frames.
 
-Reduced motion, unavailable WebGL or a failed 3D module use a still of the same line. The browser selects a 1920 or 3840 pixel wide image. All career entries, skill ratings and project details are available without JavaScript.
+On phones, the live view moves up as you scroll and sits beside the cards in landscape. A single WebGL surface uses simpler lighting and avoids copying frames between canvases. Tap **3D on** to switch to individual station images that scroll with the cards. **Start 3D** enables animation for this page, including when Reduce Motion is set. The guided tour stays off with Reduce Motion. No preference is saved.
+
+If WebGL or the scene module fails, phones show the station images and a **Retry 3D** button. A short infeed preview plays once on the intro unless reduced motion is requested. Desktop keeps the full-page still. All career entries, skill ratings and project details remain available without JavaScript.
 
 ## Verification
 
@@ -37,4 +39,6 @@ Reduced motion, unavailable WebGL or a failed 3D module use a still of the same 
 - `npm run dev` builds and serves the static output at [127.0.0.1:4173](http://127.0.0.1:4173/). Rebuild after changing source files.
 - `npm run benchmark` runs the infeed and five camera moves in local Chromium at 1366 × 768. It reports WebGL frames submitted per second, the 95th percentile frame interval in milliseconds, average buffer width and draw calls. Run comparisons on the same machine and browser with other workloads stopped. The benchmark collects no data from visitors.
 
-If the machine geometry changes, run `npm run poster` with Chromium available. This regenerates both reduced-motion stills from the same Three.js scene.
+For an iPhone check, open the deployed page in Brave. Watch the gripper pick up a carrier and the status change from **Positioning** to **Lowering**. Tap **Skills**, choose a different rating and rotate the phone. Check that the selected display reaches its pad, then switch away and return. A viewport emulator cannot verify the device's graphics driver or browser settings.
+
+After changing machine geometry, run `npm run poster` with Chromium available. This regenerates the wide stills, four station views and the short WebP preview from the same Three.js scene. It can take several minutes on a CPU renderer.

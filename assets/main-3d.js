@@ -2,13 +2,16 @@ const $ = (selector) => document.querySelector(selector);
 const all = (selector) => Array.from(document.querySelectorAll(selector));
 const root = document.documentElement;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const mobile = matchMedia('(max-width: 900px)');
+const mobile = matchMedia(
+  '(max-width: 900px), (max-width: 1024px) and (max-height: 550px) and (pointer: coarse)',
+);
 const theme = $('.theme');
 const header = $('.site-header');
 const nav = $('#navigation');
 const menu = $('.menu');
 const tour = $('.tour');
 const pause = $('.pause');
+const sceneMode = $('.scene-mode');
 const explainer = $('.gantry-explainer');
 const hud = $('.hud-live-text');
 const navLinks = all('nav a,.hud-station-btn');
@@ -153,26 +156,59 @@ function togglePause(value) {
 }
 pause.addEventListener('click', () => togglePause(!paused));
 
-let revision = 0;
-function fallback() {
+// A deliberate opt-in can override Reduce Motion on this page only.
+// Neither the choice nor the device's motion preference is stored.
+let revision = 0,
+  mobileChoice;
+const wantsLive = () => (mobile.matches ? mobileChoice : undefined) ?? !reduced.matches;
+root.dataset.line = wantsLive() ? 'loading' : 'stills';
+
+function showMode(state) {
+  const live = state === 'live';
+  const keepStation = mobile.matches && active > 0;
+  const offset = keepStation ? scrollY - layout[active].top : 0;
+  root.dataset.line = state;
+  $('.model').classList.toggle('live', live);
+  sceneMode.hidden = !mobile.matches || state === 'loading';
+  sceneMode.setAttribute('aria-pressed', String(live));
+  sceneMode.textContent = live ? '3D on' : state === 'failed' ? 'Retry 3D' : 'Start 3D';
+  sceneMode.title = live ? 'Use stills instead of animation' : 'Start 3D animation';
+  all('.live-instruction').forEach((el) => (el.hidden = !live));
+  pause.hidden = !live;
+  tour.hidden = !live || reduced.matches;
+  // Moving between inline images and one shared live view changes the
+  // height of every previous section. Keep the same card under the reader.
+  if (keepStation) scrollTo({ top: sections[active].offsetTop + offset, behavior: 'instant' });
+  measure();
+}
+
+function fallback(state = 'stills') {
   revision++;
+  stopTour();
   machine?.dispose();
   machine = null;
-  $('.model').classList.remove('live');
-  all('.live-instruction').forEach((el) => (el.hidden = true));
-  pause.hidden = tour.hidden = true;
-  paused = false;
+  showMode(state);
+  if (state === 'failed') status.textContent = 'Live 3D is unavailable. Showing station previews.';
+  if (paused) togglePause(false);
   updateScene(true);
 }
 async function mountScene() {
-  fallback();
-  if (reduced.matches) return;
-  const mounted = revision;
+  if (!wantsLive()) return fallback();
+  if (machine) return showMode('live');
+  showMode('loading');
+  const mounted = ++revision;
+  function failed(error) {
+    if (mounted !== revision) return;
+    console.warn('The 3D line is unavailable.', error);
+    fallback('failed');
+  }
   try {
     const { createFactory3DScene } = await import('./factory-3d.js');
     if (mounted !== revision) return;
     machine = createFactory3DScene(canvas, {
       ...labels,
+      mobileMq: mobile,
+      onFailure: failed,
       onTelemetry(text, station) {
         operation = text;
         operationStation = station;
@@ -180,24 +216,33 @@ async function mountScene() {
       },
     });
 
-    if (!machine) return;
-    $('.model').classList.add('live');
-    all('.live-instruction').forEach((el) => (el.hidden = false));
-    pause.hidden = tour.hidden = false;
-    measure();
-    machine.setProgress(camera);
-    machine.pause(paused);
+    if (!machine) return fallback('failed');
+    showMode('live');
     updateScene(true);
   } catch (error) {
-    console.warn('The 3D line could not start.', error);
-    fallback();
+    failed(error);
   }
 }
+sceneMode.addEventListener('click', () => {
+  mobileChoice = !machine;
+  mountScene();
+});
 canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
-  fallback();
+  if (wantsLive()) fallback('failed');
 });
-canvas.addEventListener('webglcontextrestored', mountScene);
+canvas.addEventListener('webglcontextrestored', () => {
+  if (root.dataset.line === 'failed') mountScene();
+});
+
+// A card can already be in reach during a camera transition. A tap brings
+// its machine fully into view, without scrolling a long list back to the top.
+function focusStation(index) {
+  if (!machine || !mobile.matches || run) return;
+  const { top, span } = layout[index];
+  const y = Math.max(top, Math.min(scrollY, top + span));
+  if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: reduced.matches ? 'instant' : 'smooth' });
+}
 
 function chooseProject(index, manual = false) {
   project = (index + count) % count;
@@ -215,6 +260,7 @@ function chooseProject(index, manual = false) {
   if (focusInside) tab.focus({ preventScroll: true });
   if (manual) {
     stopTour();
+    focusStation(1);
     status.textContent = `Project ${project + 1} of ${count}. ${projects[project].querySelector('h3').textContent}`;
     if (sections[1].classList.contains('pinned')) {
       const { top, span } = layout[1];
@@ -264,7 +310,10 @@ function chooseSkill(index) {
 }
 skills.forEach((button, i) => {
   button.disabled = false;
-  button.addEventListener('click', () => chooseSkill(i));
+  button.addEventListener('click', () => {
+    chooseSkill(i);
+    focusStation(3);
+  });
   button.addEventListener('focus', () => chooseSkill(i));
   button.addEventListener('pointerenter', (event) => {
     if (event.pointerType === 'mouse' && !run) chooseSkill(i);
@@ -281,10 +330,13 @@ milestones.forEach((entry, i) => {
   entry.addEventListener('pointerenter', (event) => {
     if (event.pointerType === 'mouse' && !run) chooseCareer(i);
   });
-  entry.addEventListener('click', () => chooseCareer(i));
+  entry.addEventListener('click', () => {
+    chooseCareer(i);
+    focusStation(2);
+  });
 });
 
-function measure() {
+function measure(rotate = false) {
   const section = sections[1];
   section.classList.remove('pinned');
   section.style.minHeight = '';
@@ -300,10 +352,21 @@ function measure() {
     section.classList.add('pinned');
     section.style.minHeight = innerHeight + Math.min(count, 12) * Math.min(365, innerHeight * 0.42) + 'px';
   }
-  layout = sections.map((s, i) => ({
+  // A home navigation may already have reset scrollY before the pending
+  // resize event. In that case the old station must not pull the page back.
+  if (rotate && active > 0 && scrollY > 0) {
+    sections[active].scrollIntoView({ behavior: 'instant' });
+    const selected = active === 3 ? skills[skill] : active === 2 ? milestones[milestone] : null;
+    selected?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }
+  measureScroll();
+}
+
+function measureScroll() {
+  layout = sections.map((s) => ({
     top: s.offsetTop,
     span: Math.max(0, s.offsetHeight - innerHeight),
-    pinned: i === 1 && pinned,
+    pinned: s.classList.contains('pinned'),
   }));
   syncScroll();
 }
@@ -473,18 +536,38 @@ window.addEventListener(
   },
   { passive: true },
 );
-window.addEventListener('resize', measure);
+// iOS changes innerHeight as the browser bars slide. The cards use svh,
+// so only a new width or orientation needs to remeasure hidden projects.
+const landscape = matchMedia('(orientation: landscape)');
+let viewWidth = innerWidth,
+  wasLandscape = landscape.matches;
+window.addEventListener('resize', () => {
+  if (mobile.matches && viewWidth === innerWidth) return measureScroll();
+  const rotate =
+    mobile.matches && matchMedia('(pointer: coarse)').matches && landscape.matches !== wasLandscape;
+  viewWidth = innerWidth;
+  wasLandscape = landscape.matches;
+  measure(rotate);
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) measure();
+});
+mobile.addEventListener('change', () => {
+  if (mobileChoice !== undefined && wantsLive() !== !!machine) mountScene();
+  else sceneMode.hidden = !mobile.matches || root.dataset.line === 'loading';
+});
 reduced.addEventListener('change', () => {
-  stopTour();
-
-  measure();
+  mobileChoice = undefined;
   mountScene();
 });
 chooseProject(0);
 chooseCareer(0);
 chooseSkill(0);
 measure();
+// A slow or blocked font must not keep the phone on the initial poster.
+const startImmediately = mobile.matches;
+if (startImmediately) mountScene();
 document.fonts.ready.then(() => {
   measure();
-  mountScene();
+  if (!startImmediately) mountScene();
 });

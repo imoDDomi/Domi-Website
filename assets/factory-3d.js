@@ -22,7 +22,7 @@ const shots = [
   { pos: [22.2, 6.2, 12.8], look: [4.2, 2.1, -0.4], fov: 38, shift: -0.155 },
 ];
 const compactShots = [
-  { pos: [-18.2, 5.25, 12.6], look: [-4.9, 2.68, -0.2], fov: 35, shift: 0 },
+  { pos: [-18.2, 5.25, 12.6], look: [-6.6, 2.68, -0.2], fov: 35, shift: 0 },
   { pos: [5.6, 4.3, 10.1], look: [1.1, 2.66, 0], fov: 41, shift: 0 },
   { pos: [7.2, 3.8, 8.75], look: [10.2, 2.65, 0.3], fov: 44, shift: 0 },
   { pos: [14.68, 3.68, 9.1], look: [16.25, 2.38, 0.35], fov: 44, shift: 0 },
@@ -30,22 +30,24 @@ const compactShots = [
 ];
 export function createFactory3DScene(
   canvasEl,
-  { projects, milestones, skills, onTelemetry, poster = false },
+  { projects, milestones, skills, onTelemetry, onFailure, mobileMq, poster = false },
 ) {
   const controller = createMotion(projects.length, milestones.length, skills[0].level);
   const gantry = controller.state;
   const isLightInit = document.documentElement.dataset.theme === 'light';
-  const mobileMq = window.matchMedia('(max-width: 900px)');
   const isMobileInit = mobileMq.matches;
 
-  const lowPower = !poster && navigator.hardwareConcurrency <= 4;
+  // CPU core count says little about a phone's WebGL memory budget. Avoid
+  // allocating the shadow map, reflection probe and MSAA buffer on touch screens.
+  const phone = !poster && isMobileInit && matchMedia('(pointer: coarse)').matches;
+  const lowPower = !poster && (navigator.hardwareConcurrency <= 4 || phone);
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas: canvasEl,
       antialias: !lowPower,
-      alpha: true,
-      powerPreference: 'high-performance',
+      alpha: !phone,
+      powerPreference: phone ? 'default' : 'high-performance',
     });
   } catch {
     return null;
@@ -1060,7 +1062,7 @@ export function createFactory3DScene(
     const introOffset = compact ? 0 : THREE.MathUtils.clamp((1.98 - camera.aspect) * 0.24, 0, 0.052);
     const desiredShift = a.shift + (b.shift - a.shift) * t - introOffset * introWeight;
     const scale = compact
-      ? Math.max(1, 1.22 / camera.aspect)
+      ? Math.max(1, (1.22 + 0.31 * introWeight) / camera.aspect)
       : Math.max(1, (1.58 + 0.25 * introWeight) / camera.aspect);
     targetEye.sub(targetLook).multiplyScalar(scale).add(targetLook);
     if (!compact) {
@@ -1191,10 +1193,23 @@ export function createFactory3DScene(
     if (gantry.station === 'skills') camera.layers.enable(skillLayer);
   }
   const resting = new Set(['Measured', 'Clamped', 'Presenting', 'Online']);
+  let startCheck;
   function animate(ts) {
+    try {
+      drawFrame(ts);
+    } catch (error) {
+      if (!onFailure) throw error;
+      onFailure(error);
+    }
+  }
+  function drawFrame(ts) {
     if (paused || disposed || document.hidden) return;
     const elapsed = last == null ? 0 : Math.max(0, (ts - last) / 1000);
     last = ts;
+    if (elapsed > 0 && startCheck) {
+      clearTimeout(startCheck);
+      startCheck = undefined;
+    }
     if (sampled) {
       (backdrop ? foregroundBudget : budget).sample(elapsed, ratios);
       // Avoid dropping physical lighting for an isolated shader compile or
@@ -1215,7 +1230,10 @@ export function createFactory3DScene(
     const fixedView =
       (targetProgress === 0 && gantry.station === 'home') ||
       (targetProgress === 3 && gantry.station === 'skills');
+    // Keep a single opaque surface on phones. A WebGL-to-2D copy can
+    // stall or be unavailable in mobile browsers, even with working WebGL.
     const cache =
+      !phone &&
       lightweight &&
       settled &&
       fixedView &&
@@ -1243,10 +1261,27 @@ export function createFactory3DScene(
   }
   function resume() {
     cancelAnimationFrame(raf);
+    clearTimeout(startCheck);
     raf = 0;
     last = undefined;
     sampled = false;
-    if (!poster && !document.hidden && !paused && !disposed) raf = requestAnimationFrame(animate);
+    if (poster || document.hidden || paused || disposed) return;
+    raf = requestAnimationFrame(animate);
+    // The initial synchronous render alone does not mean playback works.
+    // Check once per wake, never poll a resting or backgrounded scene.
+    if (phone && onFailure) {
+      startCheck = setTimeout(() => {
+        if (!document.hidden && !paused && !disposed) onFailure(new Error('No animation frames received.'));
+      }, 8000);
+    }
+  }
+  function restorePage(event) {
+    if (!event.persisted || disposed) return;
+    // A cached page can return with an old animation handle and a cleared
+    // drawing buffer. Redraw even when the carrier was already at rest.
+    idle = false;
+    if (paused) render();
+    else resume();
   }
   function theme(light) {
     invalidate();
@@ -1283,19 +1318,47 @@ export function createFactory3DScene(
     render();
     observer.observe(canvasEl);
     window.addEventListener('resize', resize);
+    window.addEventListener('pageshow', restorePage);
     document.addEventListener('visibilitychange', resume);
     window.addEventListener('pointermove', pointer, { passive: true });
     resume();
   }
 
   return {
-    async posterImage(density = 1) {
+    previewFrame(seconds) {
+      if (renderer.getPixelRatio() !== 0.5) renderer.setDrawingBufferSize(width, height, 0.5);
+      controller.advance(seconds);
+      frameShot(0, true);
+      applyMotion(0);
+      renderer.shadowMap.needsUpdate = true;
+      render();
+      return canvasEl.toDataURL('image/png').split(',')[1];
+    },
+    async posterImage(density = 1, stop = 0) {
       await Promise.all([...images.values()].map((image) => image.decode()));
       projectScreens.clear();
       for (const carrier of carriers) paint(carrier);
+      if (stop) {
+        const station = ['home', 'projects', 'about', 'skills', 'contact'][stop];
+        controller.select({ station, project: 0, milestone: 0, skill: 0, level: skills[0].level });
+        controller.advance(30);
+        targetProgress = stop;
+        frameShot(0, true);
+        applyMotion(0);
+        // A still cannot reflect a visitor's selection. Show the empty
+        // measurement bed instead of implying a rating for every skill.
+        if (station === 'skills') {
+          carriers.at(-1).g.visible = false;
+          for (const { light, rim, numberMat } of indicators) {
+            light.material = rim.material = M.ledOff;
+            numberMat.color.setHex(0xb6c1ba);
+          }
+        }
+        renderer.shadowMap.needsUpdate = true;
+      }
       renderer.setDrawingBufferSize(width, height, density);
       render();
-      return canvasEl.toDataURL('image/webp', 0.94).split(',')[1];
+      return canvasEl.toDataURL('image/webp', stop ? 0.85 : 0.94).split(',')[1];
     },
     select(request) {
       if (backdrop && request.station === gantry.station) {
@@ -1363,8 +1426,10 @@ export function createFactory3DScene(
       disposed = true;
       invalidate();
       cancelAnimationFrame(raf);
+      clearTimeout(startCheck);
       observer.disconnect();
       window.removeEventListener('resize', resize);
+      window.removeEventListener('pageshow', restorePage);
       window.removeEventListener('pointermove', pointer);
       document.removeEventListener('visibilitychange', resume);
       for (const tex of new Set(carriers.map((c) => c.face.map))) tex?.dispose();

@@ -24,12 +24,6 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="factory-stage model" aria-hidden="true">
-    <img width="1920" height="1080" src="./media/gantry.webp" alt="" fetchpriority="high"
-         srcset="./media/gantry.webp 1920w, ./media/gantry-4k.webp 3840w"
-         sizes="(max-width: 900px) 100vw, max(100vw, 177.78vh)">
-    <canvas id="factory-canvas"></canvas>
-  </div>
   <div class="stage-scrim" aria-hidden="true"></div>
 
   <header class="site-header glass-panel">
@@ -46,6 +40,7 @@
     </nav>
 
     <div class="nav-actions">
+      <button class="tour-btn scene-mode" hidden type="button" aria-label="3D animation" aria-pressed="false">Start 3D</button>
       <button class="tour-btn tour" hidden aria-label="Start guided tour" type="button" aria-pressed="false" title="Start hands-free guided 3D tour">
         <span class="status-dot"></span><span class="tour-icon" aria-hidden="true">▷</span><span class="tour-label">Guided Tour</span>
       </button>
@@ -70,13 +65,21 @@
     </div>
   </header>
 
-  <aside class="gantry-explainer glass-panel" hidden>
-    <div class="explainer-top reading">
-      <span class="explainer-title"><span class="status-dot"></span><strong>Live 3D Automation Line</strong></span>
-      <span class="explainer-phase phase">Ready</span>
+  <div class="line-view">
+    <div class="factory-stage model" aria-hidden="true">
+      <img width="1920" height="1080" src="./media/gantry.webp" alt="" fetchpriority="high"
+           srcset="./media/gantry.webp 1920w, ./media/gantry-4k.webp 3840w"
+           sizes="(max-width: 900px) 100vw, (max-width: 1024px) and (max-height: 550px) and (pointer: coarse) 54vw, max(100vw, 177.78vh)">
+      <canvas id="factory-canvas"></canvas>
     </div>
-    <p class="explainer-desc"></p>
-  </aside>
+    <aside class="gantry-explainer glass-panel" hidden>
+      <div class="explainer-top reading">
+        <span class="explainer-title"><span class="status-dot"></span><strong>Live 3D Automation Line</strong></span>
+        <span class="explainer-phase phase">Ready</span>
+      </div>
+      <p class="explainer-desc"></p>
+    </aside>
+  </div>
 
   <main id="main" class="line-narrative">
     <section class="line-section hero-section" id="home" aria-labelledby="hero-heading">

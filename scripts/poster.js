@@ -1,6 +1,7 @@
-// Rebuild the no-WebGL still from the same industrial line. Use neutral labels
+// Rebuild the no-WebGL views from the same industrial line. Use neutral labels
 // so later edits or removals cannot leave personal content baked into the image.
 import { chromium } from '@playwright/test';
+import sharp from 'sharp';
 import { writeFile } from 'node:fs/promises';
 import { build } from './build.js';
 import { localServer, preview } from './local.js';
@@ -14,14 +15,21 @@ const server = localServer(preview);
 try {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' });
+  const frames = [];
+  await page.exposeFunction('saveFrame', (data) => {
+    frames.push(Buffer.from(data, 'base64'));
+    if (frames.length % 30 === 0) console.log('Rendered ' + frames.length + ' preview frames.');
+  });
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   const data = await page.evaluate(async () => {
     await document.fonts.ready;
     const canvas = document.querySelector('#factory-canvas');
     canvas.parentElement.classList.add('live');
     const { createFactory3DScene } = await import('/assets/factory-3d.js');
+    const mobileMq = { matches: false };
     const scene = createFactory3DScene(canvas, {
       poster: true,
+      mobileMq,
       projects: [
         { title: 'Project carrier', indexLabel: '02', category: 'PROJECTS', img: './media/editor.svg' },
       ],
@@ -30,11 +38,21 @@ try {
     });
     if (!scene) throw new Error('WebGL 2 is required to render the poster.');
     const image = [await scene.posterImage(), await scene.posterImage(2)];
+    mobileMq.matches = true;
+    // Skip the initial wait, then sample the real motion controller at 25 fps.
+    // This short, single-play preview needs no video permissions or WebGL.
+    for (let i = 0; i < 120; i++) await window.saveFrame(scene.previewFrame(i ? 0.04 : 0.65));
+    for (let stop = 1; stop <= 4; stop++) image.push(await scene.posterImage(2 / 3, stop));
     scene.dispose();
     return image;
   });
-  for (const [i, name] of ['gantry.webp', 'gantry-4k.webp'].entries()) {
-    await writeFile(new URL('../media/' + name, import.meta.url), Buffer.from(data[i], 'base64'));
+  const preview = await sharp(frames, { join: { animated: true } })
+    .webp({ loop: 1, delay: frames.map(() => 40), quality: 82, minSize: true })
+    .toBuffer();
+  await writeFile(new URL('../media/infeed.webp', import.meta.url), preview);
+  const views = ['gantry', 'gantry-4k', 'inspection', 'conveyor', 'gauge', 'line'];
+  for (const [i, name] of views.entries()) {
+    await writeFile(new URL('../media/' + name + '.webp', import.meta.url), Buffer.from(data[i], 'base64'));
   }
   await build();
 } finally {

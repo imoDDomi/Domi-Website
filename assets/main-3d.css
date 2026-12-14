@@ -172,7 +172,11 @@ a:focus-visible,
   top: 14px;
 }
 
-/* ---------- Full-Viewport Fixed 3D Factory Canvas Stage ---------- */
+/* ---------- Factory and camera status ---------- */
+
+.line-view {
+  display: contents;
+}
 
 .factory-stage {
   position: fixed;
@@ -1346,7 +1350,7 @@ a:focus-visible,
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-width: 1024px) and (max-height: 550px) and (pointer: coarse) {
   :root {
     --gutter: 16px;
     --top: 78px;
@@ -1613,6 +1617,12 @@ a:focus-visible,
     transition: none !important;
   }
 }
+@media (scripting: none) {
+  .line-section {
+    --station-still: '';
+    --still-image: var(--station-image);
+  }
+}
 
 /* Section anchors describe a camera stop at the very top of the viewport.
    Focus targets inside the panel still clear both navigation bars. */
@@ -1844,27 +1854,59 @@ a:focus-visible,
     padding: 10px 12px;
   }
 }
-@media (max-width: 900px) {
-  /* Keep the live line in view above the scrolling cards, including on touch. */
+@media (max-width: 900px), (max-width: 1024px) and (max-height: 550px) and (pointer: coarse) {
   :root {
     --window: clamp(180px, 31svh, 345px);
-    --top: calc(82px + var(--window));
+    --lift: clamp(30px, 6svh, 64px);
+    --top: calc(82px + var(--window) - var(--lift));
     scroll-padding-bottom: 72px;
   }
-  .factory-stage {
+  /* The intro travels with the page, then the line stays just above the
+     controls. Native sticky scrolling keeps the drawing buffer the same
+     size while the Safari toolbar slides in and out. */
+  [data-line='live'] .line-view {
+    display: block;
+    position: sticky;
     z-index: 24;
+    top: calc(-1 * var(--lift));
+    height: calc(74px + var(--window));
+    margin-bottom: calc(-74px - var(--window));
+    pointer-events: none;
+  }
+  .factory-stage {
+    position: absolute;
     inset: 0 0 auto;
     padding-top: 68px;
-    height: calc(var(--top) - 8px);
+    height: calc(74px + var(--window));
     pointer-events: none;
+  }
+  /* A single short cycle, requested only after a graphics failure. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-line='failed'] .model::after {
+      content: '';
+      position: absolute;
+      inset: 68px 0 0;
+      background: url('../media/infeed.webp') 30% center / cover no-repeat;
+    }
+  }
+  .scene-mode[aria-pressed='true'] {
+    color: var(--green);
+    background: var(--accent-dim);
+    border-color: var(--green);
+  }
+  .scene-mode {
+    min-width: 60px;
+    justify-content: center;
   }
   .stage-scrim {
     display: none;
   }
   .gantry-explainer,
   .gantry-explainer.is-left {
+    position: absolute;
     width: auto;
-    top: calc(var(--top) - 36px);
+    top: auto;
+    bottom: 0;
     padding: 4px 11px;
     background: var(--surface-strong);
     box-shadow: none;
@@ -1874,9 +1916,54 @@ a:focus-visible,
     font-size: 11px;
   }
   .line-section {
-    padding: var(--top) var(--gutter) 74px;
-    min-height: 100svh;
+    padding: var(--top) var(--gutter) 24px;
+    min-height: 0;
     align-items: flex-start;
+  }
+  /* The live view is shared. Overlap only the transparent anchor padding,
+     leaving a single gap between cards while the camera travels. */
+  :is([data-line='loading'], [data-line='live']) .line-section + .line-section {
+    margin-top: calc(-1 * var(--top));
+  }
+  .hero-section {
+    padding-top: calc(var(--top) + var(--lift));
+  }
+  .contact-section {
+    min-height: 100dvh;
+    padding-bottom: 74px;
+  }
+  /* Without a running scene, each image belongs to its own section. */
+  :root:not([data-line='live']) .gantry-explainer {
+    display: none;
+  }
+  :root:not([data-line='live']) {
+    scroll-padding-top: 76px;
+  }
+  :root:not([data-line='live']) .line-section {
+    scroll-margin-top: -76px;
+  }
+  #projects {
+    --station-image: url('../media/inspection.webp');
+  }
+  #about {
+    --station-image: url('../media/conveyor.webp');
+  }
+  #skills {
+    --station-image: url('../media/gauge.webp');
+  }
+  #contact {
+    --station-image: url('../media/line.webp');
+  }
+  :is([data-line='stills'], [data-line='failed']) .line-section {
+    --station-still: '';
+    --still-image: var(--station-image);
+  }
+  .line-section:not(.hero-section)::before {
+    content: var(--station-still, none);
+    position: absolute;
+    inset: 68px 0 auto;
+    height: calc(var(--top) - 76px);
+    background: var(--still-image, none) center / cover no-repeat;
   }
   .projects-sticky {
     width: 100%;
@@ -1978,6 +2065,11 @@ a:focus-visible,
     z-index: 120;
   }
 }
+@media (max-width: 415px), (min-width: 801px) and (max-width: 900px) {
+  .js .contact-nav {
+    display: none;
+  }
+}
 @media (max-width: 375px) {
   :root {
     --gutter: 11px;
@@ -2021,19 +2113,39 @@ a:focus-visible,
     font-size: 8px;
   }
 }
-@media (max-height: 550px) and (max-width: 900px) and (orientation: landscape) {
+@media (max-height: 550px) and (max-width: 900px) and (orientation: landscape),
+  (max-height: 550px) and (max-width: 1024px) and (orientation: landscape) and (pointer: coarse) {
   :root {
     --top: 76px;
+    --lift: 0px;
   }
-  .factory-stage {
+  [data-line='live'] .line-view {
+    display: contents;
+  }
+  .factory-stage.live {
+    position: fixed;
+  }
+  [data-line='failed'] .model::after {
+    top: 0;
+  }
+  .factory-stage,
+  .line-section:not(.hero-section)::before {
     z-index: 0;
+    inset: 0 0 auto auto;
     height: 100svh;
     padding-top: 0;
     width: 54%;
-    left: auto;
   }
   .line-section {
+    min-height: 100svh;
+    padding-bottom: 74px;
     justify-content: flex-start;
+  }
+  :is([data-line='loading'], [data-line='live']) .line-section + .line-section {
+    margin-top: 0;
+  }
+  .projects-sticky {
+    padding: 0;
   }
   .line-section > *,
   .projects-sticky {
@@ -2041,7 +2153,9 @@ a:focus-visible,
   }
   .gantry-explainer,
   .gantry-explainer.is-left {
+    position: fixed;
     top: var(--top);
+    bottom: auto;
     left: 50%;
   }
   .operator-badge {

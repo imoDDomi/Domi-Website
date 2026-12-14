@@ -7,7 +7,7 @@
 | Manrope | Manrope Project Authors, [SIL OFL 1.1](../licenses/manrope-OFL.txt) |
 | JetBrains Mono | JetBrains Mono Project Authors, [SIL OFL 1.1](../licenses/jetbrains-mono-OFL.txt) |
 | Portrait, social preview, personal details, biography, written project descriptions, branding and project images | Personal portfolio material, excluded from the code license. Replace before reusing the design. |
-| Machine and project artwork | The scene is built from primitives in this repository. The still is rendered from that scene. The project symbols are original SVG drawings. No external model or logo packs are used. |
+| Machine and project artwork | The scene is built from primitives in this repository. The stills and the short infeed animation are rendered from that scene. The project symbols are original SVG drawings. No external model or logo packs are used. |
 
 The personal content and images are reserved to their respective owners. Linked projects have independent terms. Product, school and employer names identify actual tools and experience. They imply no endorsement. The animated production line is an illustration and uses no employer CAD files or machine programs.
 
