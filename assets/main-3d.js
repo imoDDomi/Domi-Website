@@ -1,7 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const all = (selector) => Array.from(document.querySelectorAll(selector));
 const root = document.documentElement;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const mobile = matchMedia(
   '(max-width: 900px), (max-width: 1024px) and (max-height: 550px) and (pointer: coarse)',
 );
@@ -11,7 +10,6 @@ const nav = $('#navigation');
 const menu = $('.menu');
 const tour = $('.tour');
 const pause = $('.pause');
-const sceneMode = $('.scene-mode');
 const explainer = $('.gantry-explainer');
 const hud = $('.hud-live-text');
 const navLinks = all('nav a,.hud-station-btn');
@@ -156,12 +154,8 @@ function togglePause(value) {
 }
 pause.addEventListener('click', () => togglePause(!paused));
 
-// A deliberate opt-in can override Reduce Motion on this page only.
-// Neither the choice nor the device's motion preference is stored.
-let revision = 0,
-  mobileChoice;
-const wantsLive = () => (mobile.matches ? mobileChoice : undefined) ?? !reduced.matches;
-root.dataset.line = wantsLive() ? 'loading' : 'stills';
+let revision = 0;
+root.dataset.line = 'loading';
 
 function showMode(state) {
   const live = state === 'live';
@@ -169,22 +163,16 @@ function showMode(state) {
   const offset = keepStation ? scrollY - layout[active].top : 0;
   root.dataset.line = state;
   $('.model').classList.toggle('live', live);
-  if (sceneMode) {
-    sceneMode.hidden = !mobile.matches || state === 'loading';
-    sceneMode.setAttribute('aria-pressed', String(live));
-    sceneMode.textContent = live ? '3D on' : state === 'failed' ? 'Retry 3D' : 'Start 3D';
-    sceneMode.title = live ? 'Use stills instead of animation' : 'Start 3D animation';
-  }
   all('.live-instruction').forEach((el) => (el.hidden = !live));
   pause.hidden = !live;
-  tour.hidden = !live || reduced.matches;
+  tour.hidden = !live;
   // Moving between inline images and one shared live view changes the
   // height of every previous section. Keep the same card under the reader.
   if (keepStation) scrollTo({ top: sections[active].offsetTop + offset, behavior: 'instant' });
   measure();
 }
 
-function fallback(state = 'stills') {
+function fallback(state = 'failed') {
   revision++;
   stopTour();
   machine?.dispose();
@@ -195,7 +183,6 @@ function fallback(state = 'stills') {
   updateScene(true);
 }
 async function mountScene() {
-  if (!wantsLive()) return fallback();
   if (machine) return showMode('live');
   showMode('loading');
   const mounted = ++revision;
@@ -225,13 +212,9 @@ async function mountScene() {
     failed(error);
   }
 }
-sceneMode?.addEventListener('click', () => {
-  mobileChoice = !machine;
-  mountScene();
-});
 canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
-  if (wantsLive()) fallback('failed');
+  fallback('failed');
 });
 canvas.addEventListener('webglcontextrestored', () => {
   if (root.dataset.line === 'failed') mountScene();
@@ -243,7 +226,7 @@ function focusStation(index) {
   if (!machine || !mobile.matches || run) return;
   const { top, span } = layout[index];
   const y = Math.max(top, Math.min(scrollY, top + span));
-  if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: reduced.matches ? 'instant' : 'smooth' });
+  if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: 'smooth' });
 }
 
 function chooseProject(index, manual = false) {
@@ -349,7 +332,7 @@ function measure(rotate = false) {
   projects.forEach((p, i) => (p.hidden = project !== i));
   const style = getComputedStyle(list);
   list.style.minHeight = height + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 'px';
-  const pinned = !mobile.matches && !reduced.matches && count > 1 && dock.offsetHeight + 182 <= innerHeight;
+  const pinned = !mobile.matches && count > 1 && dock.offsetHeight + 182 <= innerHeight;
   if (pinned) {
     section.classList.add('pinned');
     section.style.minHeight = innerHeight + Math.min(count, 12) * Math.min(365, innerHeight * 0.42) + 'px';
@@ -439,7 +422,7 @@ function stopTour() {
   tourControl(false);
 }
 function startTour() {
-  if (!machine || reduced.matches) return;
+  if (!machine) return;
   togglePause(false);
   tourControl(true);
   const go = (i) => sections[i].scrollIntoView();
@@ -553,14 +536,6 @@ window.addEventListener('resize', () => {
 });
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) measure();
-});
-mobile.addEventListener('change', () => {
-  if (mobileChoice !== undefined && wantsLive() !== !!machine) mountScene();
-  else if (sceneMode) sceneMode.hidden = !mobile.matches || root.dataset.line === 'loading';
-});
-reduced.addEventListener('change', () => {
-  mobileChoice = undefined;
-  mountScene();
 });
 chooseProject(0);
 chooseCareer(0);

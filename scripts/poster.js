@@ -14,7 +14,8 @@ const browser = await chromium.launch({
 const server = localServer(preview);
 try {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await page.route('**/assets/main-3d*.js', (route) => route.abort());
   const frames = [];
   await page.exposeFunction('saveFrame', (data) => {
     frames.push(Buffer.from(data, 'base64'));

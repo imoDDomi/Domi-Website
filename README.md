@@ -5,7 +5,7 @@
 I write control software for industrial gantries and build tools for automation engineers. Scroll along a 36-metre loading gantry or take the guided tour. The CNC cell exchanges project displays, a roller conveyor presents my career, and the gantry sorts skills onto five numbered pads.
 
 - **Interface** — Semantic HTML, responsive CSS and vanilla JavaScript. The pages ship with their content already in the HTML. Manrope and JetBrains Mono are served locally.
-- **Motion** — Three.js draws the factory and its carriers. A scroll-driven camera follows the line while a separate controller limits speed and acceleration. On phones, switch between the live gantry and stills that scroll with each station. Reduced motion starts with stills.
+- **Motion** — Three.js draws the factory and its carriers. A scroll-driven camera follows the line while a separate controller limits speed and acceleration. Live 3D starts automatically on desktop and mobile, falling back to station stills only if WebGL is unavailable.
 - **Publishing** — A local Node.js editor builds a static site for Nginx. The public server needs no application runtime or database.
 
 With Node.js 22.14+ run `npm ci`, then `npm run dev` for the [local site](http://127.0.0.1:4173/) or `npm run admin` for the [local editor](http://127.0.0.1:4174/). Run `npm run build` to recreate `dist/`.

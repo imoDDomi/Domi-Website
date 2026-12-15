@@ -28,9 +28,9 @@ Scroll or use the station links to move the camera. On tall desktop screens the 
 
 The renderer targets the display's pixel density up to 8,294,400 pixels (4K UHD). During movement it adjusts resolution to measured frame times and can simplify lighting under sustained load. When the camera stops at the infeed or skill station, slower devices can reuse the sharp background and redraw only the moving parts. Camera travel restores full depth rendering. Once the machine settles, the renderer smooths edges with extra samples where possible and stops requesting frames.
 
-On phones, the live view moves up as you scroll and sits beside the cards in landscape. A single WebGL surface uses simpler lighting and avoids copying frames between canvases. Tap **3D on** to switch to individual station images that scroll with the cards. **Start 3D** enables animation for this page, including when Reduce Motion is set. The guided tour stays off with Reduce Motion. No preference is saved.
+On phones, the live view moves up as you scroll and sits beside the cards in landscape. A single WebGL surface uses simpler lighting and avoids copying frames between canvases. Live 3D starts automatically regardless of the device's Reduce Motion setting.
 
-If WebGL or the scene module fails, phones show the station images and a **Retry 3D** button. A short infeed preview plays once on the intro unless reduced motion is requested. Desktop keeps the full-page still. All career entries, skill ratings and project details remain available without JavaScript.
+If WebGL or the scene module fails, phones show individual station images that scroll with the cards along with a short infeed preview on the intro, and desktop keeps the full-page still. All career entries, skill ratings and project details remain available without JavaScript.
 
 ## Verification
 

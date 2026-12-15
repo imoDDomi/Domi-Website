@@ -38,9 +38,10 @@ async function audit(page) {
   expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
 }
 
-test('reduced motion, local assets, no tracking, navigation, both themes and legal notices', async ({
+test('local assets, no tracking, navigation, both themes, legal notices and always-on 3D', async ({
   page,
   context,
+  browserName,
 }) => {
   const external = [],
     errors = [],
@@ -53,15 +54,17 @@ test('reduced motion, local assets, no tracking, navigation, both themes and leg
     if (res.status() >= 400) failed.push(res.url());
   });
   await page.goto(base);
-  await expect(page.locator('.model img')).toBeVisible();
-  await expect(page.locator('canvas')).not.toBeVisible();
-  await expect(page.locator('.tour')).not.toBeVisible();
+  await expect(page.locator('.scene-mode')).toHaveCount(0);
+  if (browserName === 'chromium') {
+    await expect(page.locator('.model.live canvas:last-child')).toBeVisible();
+    await expect(page.locator('.tour')).toBeVisible();
+  }
   await audit(page);
   await page.locator('.theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await audit(page);
   await page.locator('nav a[href="#skills"]').click();
-  await expect(page.locator('.skill')).toHaveCount(11);
+  await expect(page.locator('.skill')).toHaveCount(12);
   for (const [title, level] of [
     ['AI workflows', 4],
     ['Databases', 3],
@@ -113,7 +116,7 @@ test('no JavaScript still exposes all content and contact links', async ({ brows
   const page = await context.newPage();
   await page.goto(base);
   await expect(page.locator('.project:visible')).toHaveCount(5);
-  await expect(page.locator('.skill:visible')).toHaveCount(11);
+  await expect(page.locator('.skill:visible')).toHaveCount(12);
   await expect(page.locator('nav')).toBeVisible();
   await expect(page.locator('a[href^="mailto:"]')).toBeVisible();
   await expect(page.locator('.model img')).toBeVisible();
@@ -168,6 +171,7 @@ test('mobile menu, touch, swipe and short viewports', async ({ browser, browserN
         const el = document.getElementById(id);
         el.scrollIntoView({ behavior: 'instant' });
         await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
         const heading = el.querySelector('h1,h2').getBoundingClientRect();
         const top = document.querySelector('.site-header').getBoundingClientRect().bottom;
         const stage = document.querySelector('.gantry-explainer').getBoundingClientRect();
@@ -190,7 +194,7 @@ test('mobile menu, touch, swipe and short viewports', async ({ browser, browserN
   await context.close();
 });
 
-test('live WebGL, pause, scroll, interrupted tour and motion preference changes', async ({
+test('live WebGL, pause, scroll, interrupted tour and reduced motion stays live', async ({
   page,
   browserName,
 }) => {
@@ -221,10 +225,9 @@ test('live WebGL, pause, scroll, interrupted tour and motion preference changes'
     await expect(page.locator('.project:visible')).toHaveId('project-' + (i + 1));
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.locator('.model img')).toBeVisible();
-  await expect(page.locator('.pause')).toBeHidden();
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(page.locator('.model.live')).toBeVisible();
+  await expect(page.locator('.pause')).toBeVisible();
+  await expect(page.locator('.tour')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -428,7 +431,7 @@ test('one continuous line carries real loads through CNC, career and the selecte
   expect(errors).toEqual([]);
 });
 
-test('high-density non-touch displays keep a sharp hall, skill display and reduced-motion still', async ({
+test('high-density non-touch displays keep a sharp hall, skill display and fallback still', async ({
   browser,
   browserName,
 }) => {
@@ -466,6 +469,14 @@ test('high-density non-touch displays keep a sharp hall, skill display and reduc
     await page.locator('.theme').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('.model.live')).toBeVisible();
+    await page.evaluate(() => {
+      document
+        .querySelector('#factory-canvas')
+        .getContext('webgl2')
+        .getExtension('WEBGL_lose_context')
+        .loseContext();
+    });
     await expect(background).toHaveCount(0);
     await page.setViewportSize({ width: 1000, height: 670 });
     await page.waitForFunction(() =>
@@ -503,6 +514,7 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { value: 6 }));
     await observeScene(page);
     await page.goto(base);
+    await expect(page.locator('.scene-mode')).toHaveCount(0);
     const live = page.locator('.model.live');
     await expect(live).toHaveClass(/economy/, { timeout: 20000 });
     await page.waitForFunction(() => window.readModel()?.held === 'project');
@@ -536,7 +548,8 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
         .getExtension('WEBGL_lose_context');
       window.loss.loseContext();
     });
-    await expect(page.locator('.scene-mode')).toHaveText('Retry 3D');
+    await expect(page.locator('html')).toHaveAttribute('data-line', 'failed');
+    await expect(page.locator('.pause')).toBeHidden();
     await expect(page.locator('html')).toHaveAttribute('data-station', 'skills');
     await page.evaluate(() => window.loss.restoreContext());
     await expect(live).toBeVisible({ timeout: 15000 });
@@ -572,7 +585,8 @@ test('a phone with a first WebGL paint but no animation frames releases the froz
     });
     await page.goto(base);
     await expect(page.locator('.model.live')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('.scene-mode')).toHaveText('Retry 3D', { timeout: 12000 });
+    await expect(page.locator('html')).toHaveAttribute('data-line', 'failed', { timeout: 12000 });
+    await expect(page.locator('.scene-mode')).toHaveCount(0);
     await expect(page.locator('.model')).toHaveCSS('position', 'absolute');
     await expect(page.locator('.pause')).toBeHidden();
   } finally {
@@ -580,19 +594,27 @@ test('a phone with a first WebGL paint but no animation frames releases the froz
   }
 });
 
-test('mobile stills scroll with the cards, with explicit opt-in and recovery from unavailable WebGL', async ({
+test('mobile starts 3D even under reduced motion and falls back to station stills only when WebGL is unavailable', async ({
   browser,
   browserName,
 }) => {
   test.skip(browserName === 'firefox', 'Mobile viewport emulation requires Chromium or WebKit.');
   const context = await browser.newContext({ ...phone, reducedMotion: 'reduce' });
   try {
+    if (browserName === 'chromium') {
+      const livePage = await context.newPage();
+      await livePage.goto(base);
+      await expect(livePage.locator('.scene-mode')).toHaveCount(0);
+      await expect(livePage.locator('.model.live')).toBeVisible({ timeout: 15000 });
+      await expect(livePage.locator('.tour')).toBeVisible();
+      await livePage.close();
+    }
     const page = await context.newPage();
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
       window.webglAttempts = 0;
       HTMLCanvasElement.prototype.getContext = function (type, options) {
-        if (type.startsWith('webgl') && !window.allowWebGL) {
+        if (type.startsWith('webgl')) {
           window.webglAttempts++;
           return null;
         }
@@ -600,9 +622,20 @@ test('mobile stills scroll with the cards, with explicit opt-in and recovery fro
       };
     });
     await page.goto(base);
-    const mode = page.locator('.scene-mode');
-    await expect(mode).toHaveText('Start 3D');
-    expect(await page.evaluate(() => window.webglAttempts)).toBe(0);
+    await expect(page.locator('.scene-mode')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('data-line', 'failed');
+    expect(await page.evaluate(() => window.webglAttempts)).toBeGreaterThan(0);
+    await expect(page.locator('.pause')).toBeHidden();
+    const animation = await page
+      .locator('.model')
+      .evaluate((el) => getComputedStyle(el, '::after').backgroundImage);
+    expect(animation).toContain('/media/infeed.webp');
+    const preview = await page.request.get(base + '/media/infeed.webp');
+    const meta = await sharp(await preview.body(), { animated: true }).metadata();
+    expect(meta.loop).toBe(1);
+    expect(meta.pages).toBeGreaterThan(1);
+    expect(meta.delay.reduce((sum, delay) => sum + delay, 0)).toBeLessThan(5000);
+    await expect(page.locator('.model')).toHaveCSS('position', 'absolute');
     for (const [section, view] of [
       ['projects', 'inspection'],
       ['about', 'conveyor'],
@@ -617,39 +650,6 @@ test('mobile stills scroll with the cards, with explicit opt-in and recovery fro
         .evaluate((el) => getComputedStyle(el, '::before').backgroundImage);
       expect(image).toContain('/media/' + view + '.webp');
     }
-    await page.locator('.hud-station-btn[href="#skills"]').tap();
-    await mode.tap();
-    await expect(mode).toHaveText('Retry 3D');
-    expect(await page.evaluate(() => window.webglAttempts)).toBeGreaterThan(0);
-    await expect(page.locator('.pause')).toBeHidden();
-    await expect(page.locator('html')).toHaveAttribute('data-station', 'skills');
-    expect(
-      await page.locator('.model').evaluate((el) => getComputedStyle(el, '::after').backgroundImage),
-    ).toBe('none');
-    if (browserName === 'chromium') {
-      await page.evaluate(() => (window.allowWebGL = true));
-      await mode.tap();
-      await expect(mode).toHaveText('3D on', { timeout: 15000 });
-      await expect(page.locator('.tour')).toBeHidden();
-      await expect(page.locator('html')).toHaveAttribute('data-station', 'skills');
-      await mode.tap();
-      await expect(mode).toHaveText('Start 3D');
-      await expect(page.locator('#skills h2')).toBeInViewport();
-      await expect(page.locator('html')).toHaveAttribute('data-station', 'skills');
-    }
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(base);
-    await expect(mode).toHaveText('Retry 3D');
-    const animation = await page
-      .locator('.model')
-      .evaluate((el) => getComputedStyle(el, '::after').backgroundImage);
-    expect(animation).toContain('/media/infeed.webp');
-    const preview = await page.request.get(base + '/media/infeed.webp');
-    const meta = await sharp(await preview.body(), { animated: true }).metadata();
-    expect(meta.loop).toBe(1);
-    expect(meta.pages).toBeGreaterThan(1);
-    expect(meta.delay.reduce((sum, delay) => sum + delay, 0)).toBeLessThan(5000);
-    await expect(page.locator('.model')).toHaveCSS('position', 'absolute');
   } finally {
     await context.close();
   }

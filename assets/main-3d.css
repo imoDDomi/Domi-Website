@@ -1606,17 +1606,6 @@ a:focus-visible,
     font-size: 11px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    scroll-behavior: auto;
-  }
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
 @media (scripting: none) {
   .line-section {
     --station-still: '';
@@ -1881,22 +1870,11 @@ a:focus-visible,
     pointer-events: none;
   }
   /* A single short cycle, requested only after a graphics failure. */
-  @media (prefers-reduced-motion: no-preference) {
-    [data-line='failed'] .model::after {
-      content: '';
-      position: absolute;
-      inset: 68px 0 0;
-      background: url('../media/infeed.webp') 30% center / cover no-repeat;
-    }
-  }
-  .scene-mode[aria-pressed='true'] {
-    color: var(--green);
-    background: var(--accent-dim);
-    border-color: var(--green);
-  }
-  .scene-mode {
-    min-width: 60px;
-    justify-content: center;
+  [data-line='failed'] .model::after {
+    content: '';
+    position: absolute;
+    inset: 68px 0 0;
+    background: url('../media/infeed.webp') 30% center / cover no-repeat;
   }
   .stage-scrim {
     display: none;
@@ -1954,7 +1932,7 @@ a:focus-visible,
   #contact {
     --station-image: url('../media/line.webp');
   }
-  :is([data-line='stills'], [data-line='failed']) .line-section {
+  [data-line='failed'] .line-section {
     --station-still: '';
     --still-image: var(--station-image);
   }
