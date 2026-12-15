@@ -17,7 +17,7 @@ location ~* \.html$ {
     expires -1;
     try_files $uri =404;
 }
-location ~* ^/assets/.+(?:\.[0-9a-f]{8}\.(?:css|js)|-[A-Za-z0-9_-]{8}\.woff2)$ {
+location ~* "^/assets/.+(?:\.[0-9a-f]{8}\.(?:css|js)|-[A-Za-z0-9_-]{8}\.woff2)$" {
     limit_except GET { deny all; }
     expires 1y;
     try_files $uri =404;

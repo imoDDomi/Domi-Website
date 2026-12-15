@@ -4,6 +4,8 @@ import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
+import { readContent } from '../scripts/content.js';
+import { slotX } from '../assets/motion.js';
 
 let editor, site, base, local, sandbox;
 async function serve(server) {
@@ -404,10 +406,14 @@ test('one continuous line carries real loads through CNC, career and the selecte
   expect(career.selected).toBe(1);
   expect(career.position[0]).toBeGreaterThan(project.position[0]);
   await visit('skills');
-  await page.locator('.skill').nth(3).focus();
+  // Exercise an actual transfer even if the first two selected ratings match.
+  const { skills } = await readContent();
+  const index = skills.findIndex(({ level }) => level !== skills[0].level);
+  expect(index).toBeGreaterThan(0);
+  await page.locator('.skill').nth(index).focus();
   const gauge = await settle('Measured', 3);
-  expect(gauge.skill).toBe(3);
-  expect(gauge.gauge).toBeCloseTo(17.03);
+  expect(gauge.skill).toBe(index);
+  expect(gauge.gauge).toBeCloseTo(slotX(skills[index].level));
   expect(gauge.position[0]).toBeGreaterThan(career.position[0]);
   await visit('contact');
   const end = await settle('Online', 4);
@@ -480,7 +486,7 @@ test('high-density non-touch displays keep a sharp hall, skill display and fallb
     await expect(background).toHaveCount(0);
     await page.setViewportSize({ width: 1000, height: 670 });
     await page.waitForFunction(() =>
-      document.querySelector('.model img').currentSrc.endsWith('/gantry-4k.webp'),
+      document.querySelector('.model img').currentSrc.endsWith('/gantry-4k-light.webp'),
     );
     await page.locator('.model img').evaluate((image) => image.decode());
     expect(errors).toEqual([]);
@@ -509,7 +515,7 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     const stills = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('request', (req) => {
-      if (/\/(infeed|inspection|conveyor|gauge|line)\.webp$/.test(req.url())) stills.push(req.url());
+      if (/\/(infeed|inspection|conveyor|gauge|line)(-light)?\.webp$/.test(req.url())) stills.push(req.url());
     });
     await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { value: 6 }));
     await observeScene(page);
@@ -526,6 +532,15 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     expect(stills).toEqual([]);
     await expect(page.locator('.hall-backdrop')).toHaveCount(0);
     const area = await live.boundingBox();
+    async function checkFloorClearance() {
+      const canvas = await page.locator('#factory-canvas').boundingBox();
+      const bottom = canvas.y + canvas.height;
+      for (const selector of ['.gantry-explainer', '.director-hud']) {
+        const bar = await page.locator(selector).boundingBox();
+        expect(bottom <= bar.y + 1 || bar.y + bar.height <= canvas.y + 1, selector).toBe(true);
+      }
+    }
+    await checkFloorClearance();
     await page.locator('.pause').tap();
     await expect(page.locator('#factory-canvas')).toHaveJSProperty('width', 1320);
     await page.locator('.pause').tap();
@@ -533,6 +548,7 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     await page.waitForFunction(() => Math.abs(window.readModel().progress - 3) < 0.001);
     const compact = await live.boundingBox();
     expect(compact.y + compact.height).toBeLessThan(area.height - 30);
+    await checkFloorClearance();
     await page.locator('.skill').nth(3).tap();
     await expect(page.locator('.reading')).toContainText('AI workflows');
     await page.waitForFunction(
@@ -562,6 +578,7 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     const card = await page.locator('#skills h2').boundingBox();
     expect(landscape.x).toBeGreaterThanOrEqual(card.x + card.width);
     expect(landscape.height).toBe(440);
+    await checkFloorClearance();
     expect(errors).toEqual([]);
   } finally {
     await context.close();
@@ -650,6 +667,15 @@ test('mobile starts 3D even under reduced motion and falls back to station still
         .evaluate((el) => getComputedStyle(el, '::before').backgroundImage);
       expect(image).toContain('/media/' + view + '.webp');
     }
+    await page.locator('.theme').tap();
+    const images = await page.evaluate(() => [
+      getComputedStyle(document.querySelector('.model'), '::after').backgroundImage,
+      getComputedStyle(document.querySelector('#skills'), '::before').backgroundImage,
+    ]);
+    expect(images[0]).toContain('/media/infeed-light.webp');
+    expect(images[1]).toContain('/media/gauge-light.webp');
+    await page.locator('.theme').tap();
+    await expect(page.locator('.model img')).toHaveAttribute('src', './media/gantry.webp');
   } finally {
     await context.close();
   }

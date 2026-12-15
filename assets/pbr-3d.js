@@ -83,11 +83,11 @@ export function createGeometryCache(isMobile = false, economy = false) {
  */
 export function createFactoryEnvironment(renderer, isLight = false) {
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(isLight ? 0xdce2da : 0x090d0b);
+  envScene.background = new THREE.Color(isLight ? 0xe0e9f1 : 0x090d0b);
 
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const wallMat = new THREE.MeshBasicMaterial({
-    color: isLight ? 0xd8dfd6 : 0x101613,
+    color: isLight ? 0xd3dce6 : 0x101613,
     side: THREE.BackSide,
   });
   const hall = new THREE.Mesh(boxGeo, wallMat);
@@ -111,9 +111,9 @@ export function createFactoryEnvironment(renderer, isLight = false) {
   addLightPanel(34, 0.25, 1.4, 2, 12.2, 10.8, 0xffffff, keyInt * 0.85);
 
   addLightPanel(0.4, 6.8, 22, -25, 7.8, 1, 0xb6ddf2, isLight ? 3.5 : 3.6);
-  addLightPanel(0.4, 5.2, 18, 25, 6.2, 2, 0xffe4c4, isLight ? 2.8 : 2.8);
-  addLightPanel(28, 0.4, 0.5, 2, 5.0, -12, 0x00ed0c, isLight ? 1.3 : 2.2);
-  addLightPanel(36, 5.4, 0.3, 2, 3.8, 16.0, isLight ? 0xf5f8f3 : 0x56695e, isLight ? 2.6 : 2.9);
+  addLightPanel(0.4, 5.2, 18, 25, 6.2, 2, isLight ? 0xf0f6ff : 0xffe4c4, 2.8);
+  addLightPanel(28, 0.4, 0.5, 2, 5.0, -12, isLight ? 0x56b9a2 : 0x00ed0c, isLight ? 0.6 : 2.2);
+  addLightPanel(36, 5.4, 0.3, 2, 3.8, 16.0, isLight ? 0xf6faff : 0x56695e, isLight ? 2.6 : 2.9);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
 
@@ -128,7 +128,7 @@ export function createFactoryEnvironment(renderer, isLight = false) {
 }
 
 /** Directional brushed anodized aluminum canvas textures */
-function createBrushedAluminumTextures(isLight) {
+function createBrushedAluminumTextures() {
   const w = 512;
   const h = 256;
   const aCan = document.createElement('canvas');
@@ -141,14 +141,14 @@ function createBrushedAluminumTextures(isLight) {
   rCan.height = h;
   const rCtx = rCan.getContext('2d');
 
-  aCtx.fillStyle = isLight ? '#ccd3cc' : '#98a49c';
+  aCtx.fillStyle = '#98a49c';
   aCtx.fillRect(0, 0, w, h);
   rCtx.fillStyle = '#4c4c4c';
   rCtx.fillRect(0, 0, w, h);
 
   for (let y = 0; y < h; y++) {
     const tone = Math.sin(y * 1.7) * 7 + (Math.random() - 0.5) * 15;
-    const baseA = (isLight ? 204 : 152) + tone;
+    const baseA = 152 + tone;
     aCtx.fillStyle = `rgb(${baseA | 0}, ${(baseA + 3) | 0}, ${(baseA + 1) | 0})`;
     aCtx.fillRect(0, y, w, 1);
 
@@ -208,7 +208,7 @@ function createEpoxyFloorTextures(isLight, economy) {
   roughCanvas.height = economy ? 1 : h;
   const rCtx = roughCanvas.getContext('2d');
 
-  ctx.fillStyle = isLight ? '#d4dbd2' : '#151a18';
+  ctx.fillStyle = isLight ? '#b4c1cc' : '#151a18';
   ctx.fillRect(0, 0, w, h);
   rCtx.fillStyle = isLight ? '#5e5e5e' : '#444444';
   rCtx.fillRect(0, 0, w, h);
@@ -224,7 +224,7 @@ function createEpoxyFloorTextures(isLight, economy) {
       isLight
         ? bright
           ? 'rgba(255,255,255,0.06)'
-          : 'rgba(35,45,38,0.05)'
+          : 'rgba(23,43,65,0.04)'
         : bright
           ? 'rgba(180,210,190,0.032)'
           : 'rgba(0,0,0,0.09)',
@@ -247,7 +247,7 @@ function createEpoxyFloorTextures(isLight, economy) {
   }
 
   // Concrete expansion joints
-  ctx.strokeStyle = isLight ? 'rgba(45,58,48,0.16)' : 'rgba(0,0,0,0.46)';
+  ctx.strokeStyle = isLight ? 'rgba(41,63,82,0.19)' : 'rgba(0,0,0,0.46)';
   ctx.lineWidth = 2;
   for (let x = 0; x <= w; x += 128) {
     ctx.beginPath();
@@ -271,12 +271,12 @@ function createEpoxyFloorTextures(isLight, economy) {
   const zoneZ1 = toV(-3.4);
   const zoneZ2 = toV(2.85);
 
-  ctx.fillStyle = isLight ? 'rgba(25,38,28,0.065)' : 'rgba(6,10,8,0.34)';
+  ctx.fillStyle = isLight ? 'rgba(29,52,68,0.08)' : 'rgba(6,10,8,0.34)';
   ctx.fillRect(zoneX1, zoneZ1, zoneX2 - zoneX1, zoneZ2 - zoneZ1);
 
-  // In the vertex-lit path, bake the stationary contact shadows and light
-  // pools into the existing map once. This adds no per-frame texture reads.
-  if (economy) {
+  // Bake contact shadows into the floor for daylight and the vertex-lit
+  // path. This adds no per-frame texture reads.
+  if (economy || isLight) {
     function pool(x, z, radius, depth, color) {
       ctx.save();
       ctx.translate(toU(x), toV(z));
@@ -299,45 +299,22 @@ function createEpoxyFloorTextures(isLight, economy) {
       [beds.career, 5.2, 1.1],
       [beds.skills, 4.2, 1.8],
     ]) {
-      pool(x, 0.38, rx, depth, isLight ? 'rgba(5,12,8,.35)' : 'rgba(0,0,0,.73)');
+      pool(x, 0.38, rx, depth, isLight ? 'rgba(12,31,46,.48)' : 'rgba(0,0,0,.73)');
     }
   }
 
-  ctx.strokeStyle = isLight ? 'rgba(20, 128, 36, 0.55)' : 'rgba(0, 237, 12, 0.42)';
+  ctx.strokeStyle = isLight ? 'rgba(0, 121, 78, 0.85)' : 'rgba(0, 237, 12, 0.42)';
   ctx.lineWidth = 4;
   ctx.strokeRect(zoneX1, zoneZ1, zoneX2 - zoneX1, zoneZ2 - zoneZ1);
 
-  ctx.strokeStyle = isLight ? 'rgba(45, 58, 48, 0.22)' : 'rgba(154, 174, 158, 0.14)';
+  ctx.strokeStyle = isLight ? 'rgba(31, 59, 81, 0.24)' : 'rgba(154, 174, 158, 0.14)';
   ctx.lineWidth = 2;
   ctx.setLineDash([14, 10]);
   ctx.beginPath();
-  ctx.moveTo(zoneX1, toV(3.65));
-  ctx.lineTo(zoneX2, toV(3.65));
+  ctx.moveTo(zoneX1, toV(4.25));
+  ctx.lineTo(zoneX2, toV(4.25));
   ctx.stroke();
   ctx.setLineDash([]);
-
-  // Category markings aligned with the controller coordinates.
-  const stations = [
-    { x: beds.infeed, code: '01 // INTRO' },
-    { x: -1.9, code: '02 // PROJECTS' },
-    { x: beds.career, code: '03 // CAREER' },
-    { x: beds.skills, code: '04 // SKILLS' },
-  ];
-  ctx.font = `700 17px "JetBrains Mono", monospace`;
-  ctx.fillStyle = isLight ? 'rgba(28, 46, 32, 0.48)' : 'rgba(162, 192, 168, 0.36)';
-  ctx.textAlign = 'center';
-  for (const st of stations) {
-    const sx = toU(st.x);
-    ctx.fillText(st.code, sx, toV(3.32));
-    ctx.strokeStyle = isLight ? 'rgba(20,128,36,0.45)' : 'rgba(0,237,12,0.34)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(sx - 9, toV(2.85));
-    ctx.lineTo(sx + 9, toV(2.85));
-    ctx.moveTo(sx, toV(2.85) - 9);
-    ctx.lineTo(sx, toV(2.85) + 9);
-    ctx.stroke();
-  }
 
   const map = new THREE.CanvasTexture(mapCanvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -346,6 +323,70 @@ function createEpoxyFloorTextures(isLight, economy) {
   const roughMap = new THREE.CanvasTexture(roughCanvas);
   roughMap.anisotropy = 4;
   return { map, roughMap };
+}
+
+// Keep lettering independent of the 72 m floor texture and its reflections.
+// A single atlas and draw call cover all four stations, also in economy mode.
+export function createFloorMarkings(isLight) {
+  const stations = [
+    [beds.infeed, 'INTRO', 4.1],
+    [1.2, 'PROJECTS', 5.2],
+    [beds.career, 'CAREER', 4.5],
+    [beds.skills, 'SKILLS', 4.1],
+  ];
+  const atlas = document.createElement('canvas');
+  atlas.width = atlas.height = 1024;
+  const row = atlas.height / stations.length;
+  const map = new THREE.CanvasTexture(atlas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 16;
+
+  function setTheme(light) {
+    const ctx = atlas.getContext('2d');
+    ctx.font = '900 202px sans-serif';
+    ctx.textBaseline = 'middle';
+    stations.forEach(([, label], i) => {
+      const y = i * row;
+      ctx.fillStyle = light ? '#f8fcff' : '#091710';
+      ctx.fillRect(6, y + 6, 1012, row - 12);
+      ctx.fillStyle = light ? '#00794e' : '#68ff77';
+      ctx.fillText('0' + (i + 1), 30, y + row / 2 + 9, 185);
+      ctx.fillRect(245, y + 43, 12, 170);
+      ctx.fillStyle = light ? '#122835' : '#f3fff6';
+      ctx.fillText(label, 290, y + row / 2 + 9, 700);
+    });
+    map.needsUpdate = true;
+  }
+  setTheme(isLight);
+
+  const position = [];
+  const uv = [];
+  const indices = [];
+  stations.forEach(([x, , width], i) => {
+    // Stretch the paint along the viewing direction to offset foreshortening.
+    const left = x - width / 2;
+    const right = x + width / 2;
+    position.push(left, 0, 2.92, left, 0, 4.18, right, 0, 4.18, right, 0, 2.92);
+    const top = 1 - (i * row) / atlas.height;
+    const bottom = top - row / atlas.height;
+    uv.push(0, top, 0, bottom, 1, bottom, 1, top);
+    const j = 4 * i;
+    indices.push(j, j + 1, j + 2, j, j + 2, j + 3);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(indices);
+  const material = new THREE.MeshBasicMaterial({
+    map,
+    toneMapped: false,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.y = 0.008;
+  return { mesh, setTheme };
 }
 
 /** Helical ball-screw striped texture */
@@ -439,7 +480,7 @@ function createFrictionRollerTexture() {
 }
 
 export function createMaterialLibrary(isLight = false, economy = false) {
-  const aluTex = createBrushedAluminumTextures(isLight);
+  const aluTex = createBrushedAluminumTextures();
   const powderTex = createPowderCoatTexture();
   const floorTex = createEpoxyFloorTextures(isLight, economy);
   const screwTex = createBallScrewTexture();
@@ -450,7 +491,7 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       map: floorTex.map,
       roughnessMap: floorTex.roughMap,
       metalness: isLight ? 0.08 : 0.18,
-      roughness: isLight ? 0.62 : 0.46,
+      roughness: isLight ? 0.78 : 0.46,
     }),
     aluminum: new THREE.MeshStandardMaterial({
       map: aluTex.map,
@@ -473,7 +514,7 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       roughness: 0.22,
     }),
     steelDark: new THREE.MeshPhysicalMaterial({
-      color: isLight ? 0x313a34 : 0x2b342f,
+      color: isLight ? 0x263645 : 0x2b342f,
       bumpMap: powderTex,
       bumpScale: 0.005,
       metalness: 0.58,
@@ -482,7 +523,7 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       clearcoatRoughness: 0.32,
     }),
     machineBody: new THREE.MeshPhysicalMaterial({
-      color: isLight ? 0xdfe5dd : 0x39453e,
+      color: isLight ? 0xd2dde5 : 0x39453e,
       bumpMap: powderTex,
       bumpScale: 0.004,
       metalness: 0.44,
@@ -491,7 +532,7 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       clearcoatRoughness: 0.24,
     }),
     machineTrim: new THREE.MeshPhysicalMaterial({
-      color: isLight ? 0x2b332e : 0x1d2420,
+      color: isLight ? 0x20303a : 0x1d2420,
       metalness: 0.62,
       roughness: 0.34,
       clearcoat: 0.24,
@@ -511,7 +552,7 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       clearcoatRoughness: 0.14,
     }),
     glass: new THREE.MeshPhysicalMaterial({
-      color: isLight ? 0xcde2d5 : 0x8ea99a,
+      color: isLight ? 0xb6d5e0 : 0x8ea99a,
       transparent: true,
       opacity: isLight ? 0.3 : 0.25,
       metalness: 0.1,
@@ -560,7 +601,7 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       blending: THREE.AdditiveBlending,
     }),
     robotBody: new THREE.MeshPhysicalMaterial({
-      color: isLight ? 0xced6cc : 0x4c5951,
+      color: isLight ? 0xc0cfdc : 0x4c5951,
       metalness: 0.62,
       roughness: 0.28,
       clearcoat: 0.48,
@@ -602,12 +643,16 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       map: next.map,
       roughnessMap: next.roughMap,
       metalness: light ? 0.08 : 0.18,
-      roughness: light ? 0.62 : 0.46,
+      roughness: light ? 0.78 : 0.46,
     });
-    mats.machineBody.color.setHex(light ? 0xdfe5dd : 0x39453e);
-    mats.steelDark.color.setHex(light ? 0x313a34 : 0x2b342f);
-    mats.machineTrim.color.setHex(light ? 0x2b332e : 0x1d2420);
-    mats.robotBody.color.setHex(light ? 0xced6cc : 0x4c5951);
+    mats.machineBody.color.setHex(light ? 0xd2dde5 : 0x39453e);
+    mats.steelDark.color.setHex(light ? 0x263645 : 0x2b342f);
+    mats.machineTrim.color.setHex(light ? 0x20303a : 0x1d2420);
+    mats.robotBody.color.setHex(light ? 0xc0cfdc : 0x4c5951);
+    mats.glass.color.setHex(light ? 0xb6d5e0 : 0x8ea99a);
+    mats.glass.opacity = light ? 0.3 : 0.25;
+    mats.ledGreen.emissiveIntensity = light ? 1.8 : 2.8;
+    mats.ledGreenSoft.emissiveIntensity = light ? 0.9 : 1.4;
   }
   return { mats, screwTex, setTheme, dispose };
 }
@@ -839,13 +884,13 @@ export function lightweightMaterials(library, light) {
       float strip = smoothstep(.91,1.,r.y)+.4*smoothstep(.86,1.,abs(r.x));
       float fresnel = 1.-max(0.,dot(eye,n));
       vec3 c = tint*(.24+.77*key+.4*rim+.37*day);
-      c += vec3(.86,1.,.9)*finish*(.52*strip+.38*fresnel*fresnel);
-      c += vec3(.04,.13,.06)*max(0.,1.-abs(world.y-1.6)*.8)*max(0.,1.-abs(world.x+5.6)*.5);
+      c += mix(vec3(.86,1.,.9),vec3(.88,.96,1.),day)*finish*(.52*strip+.38*fresnel*fresnel);
+      c += mix(vec3(.04,.13,.06),vec3(.04,.075,.09),day)*max(0.,1.-abs(world.y-1.6)*.8)*max(0.,1.-abs(world.x+5.6)*.5);
       c *= .72 + .28*smoothstep(.04,.94,world.y);
       c += vec3(.02,.07,.025)*max(0.,1.-abs(world.x-16.25)*.37)*max(n.y,0.)*(1.-day);
       if(finish<0.) c=tint;
       float fog = clamp(length(cameraPosition-world.xyz)*.009-.065,0.,.42);
-      colorV = mix(c,mix(vec3(.035,.05,.043),vec3(.90,.92,.89),day),fog);
+      colorV = mix(c,mix(vec3(.035,.05,.043),vec3(.92,.95,.97),day),fog);
       uvV = uv;
       gl_Position=projectionMatrix*viewMatrix*world;
     }`;
@@ -886,10 +931,10 @@ export function lightweightMaterials(library, light) {
         float window = smoothstep(.75,1.,r.x)*smoothstep(-2.,7.,world.z);
         vec2 d=world.xz-vec2(-7.,.3);
         float glow = 1./(1.+.085*dot(d,d));
-        vec3 c=mix(vec3(.72,.67,.59),vec3(.2,.22,.21),day)*window;
-        c+=vec3(.0,.19,.035)*glow;
+        vec3 c=mix(vec3(.72,.67,.59),vec3(.23,.24,.25),day)*window;
+        c+=mix(vec3(.0,.19,.035),vec3(.035,.075,.08),day)*glow;
         float contact=(1.-smoothstep(.75,1.9,abs(world.z-.45)))*(1.-smoothstep(17.,19.,abs(world.x)));
-        float shadow=1.-.47*contact;
+        float shadow=1.-mix(.47,.22,day)*contact;
         lightV=vec4(c*shadow,.87*shadow);
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
@@ -911,10 +956,20 @@ export function lightweightMaterials(library, light) {
     map.colorSpace = THREE.NoColorSpace;
     map.needsUpdate = true;
     floor.uniforms.map.value = map;
-    lit
-      .get(mats.machineBody)
-      .uniforms.tint.value.setHex(daylight ? 0xb7c9bc : colors.machineBody[0])
-      .convertLinearToSRGB();
+    const daylightTints = {
+      machineBody: 0xc1ced9,
+      robotBody: 0xa2b4c3,
+      machineTrim: 0x1d2b37,
+      steelDark: 0x223342,
+      aluminum: 0x9caab6,
+      granite: 0x1f2c37,
+      ledGreen: 0x37de99,
+      ledGreenSoft: 0x38b991,
+    };
+    for (const [key, tint] of Object.entries(daylightTints)) {
+      const { value } = lit.get(mats[key]).uniforms.tint;
+      value.setHex(daylight ? tint : colors[key][0]).convertLinearToSRGB();
+    }
   }
   setTheme(light);
   return {

@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import {
   createGeometryCache,
+  createFloorMarkings,
   createFactoryEnvironment,
   createMaterialLibrary,
   createWorkpieceSlabTexture,
@@ -16,17 +17,17 @@ import { createFrameBudget, pixelRatios } from './render-quality.js';
 // framing leaves the active machine clear of the glass panels on desktop.
 const shots = [
   { pos: [-15.8, 4.7, 10.6], look: [-3.2, 2.55, -0.35], fov: 37, shift: 0 },
-  { pos: [5.3, 4.15, 10.6], look: [1.0, 2.53, 0.1], fov: 39, shift: 0.185 },
-  { pos: [7.1, 3.72, 8.5], look: [10.2, 2.58, 0.22], fov: 40, shift: -0.225 },
-  { pos: [14.68, 3.8, 10.38], look: [16.25, 2.52, 0.3], fov: 40, shift: -0.228 },
+  { pos: [5.3, 4.15, 11.6], look: [1.0, 1.86, 0.1], fov: 45, shift: 0.165 },
+  { pos: [8.6, 3.95, 11.15], look: [10.2, 1.79, 0.22], fov: 46, shift: -0.212 },
+  { pos: [15.15, 3.92, 11.65], look: [16.25, 1.8, 0.3], fov: 44, shift: -0.215 },
   { pos: [22.2, 6.2, 12.8], look: [4.2, 2.1, -0.4], fov: 38, shift: -0.155 },
 ];
 const compactShots = [
-  { pos: [-18.2, 5.25, 12.6], look: [-6.6, 2.68, -0.2], fov: 35, shift: 0 },
-  { pos: [5.6, 4.3, 10.1], look: [1.1, 2.66, 0], fov: 41, shift: 0 },
-  { pos: [7.2, 3.8, 8.75], look: [10.2, 2.65, 0.3], fov: 44, shift: 0 },
-  { pos: [14.68, 3.68, 9.1], look: [16.25, 2.38, 0.35], fov: 44, shift: 0 },
-  { pos: [23.7, 6, 14], look: [6, 2.35, -0.3], fov: 36, shift: 0 },
+  { pos: [-18.2, 5.25, 13.2], look: [-7.9, 2.05, -0.2], fov: 39, shift: 0 },
+  { pos: [5.6, 4.3, 11.1], look: [1.1, 2.15, 0], fov: 45, shift: 0 },
+  { pos: [7.6, 3.8, 10.1], look: [10.2, 2, 0.3], fov: 48, shift: 0 },
+  { pos: [14.68, 3.68, 10.1], look: [16.25, 2.02, 0.35], fov: 48, shift: 0 },
+  { pos: [23.7, 6, 15.6], look: [7.5, 2.05, -0.3], fov: 36, shift: 0 },
 ];
 export function createFactory3DScene(
   canvasEl,
@@ -74,8 +75,8 @@ export function createFactory3DScene(
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(isLightInit ? 0xe5eae3 : 0x090d0b);
-  scene.fog = new THREE.FogExp2(isLightInit ? 0xe5eae3 : 0x090d0b, isLightInit ? 0.015 : 0.019);
+  scene.background = new THREE.Color(isLightInit ? 0xebf1f5 : 0x090d0b);
+  scene.fog = new THREE.FogExp2(isLightInit ? 0xebf1f5 : 0x090d0b, isLightInit ? 0.015 : 0.019);
 
   const camera = new THREE.PerspectiveCamera(37, 16 / 9, 0.25, 105);
   camera.position.set(-15.8, 4.7, 10.6);
@@ -89,8 +90,8 @@ export function createFactory3DScene(
 
   // 1. STUDIO-FACTORY LIGHTING RIG
   const hemiLight = new THREE.HemisphereLight(
-    isLightInit ? 0xf6faf5 : 0xdcece2,
-    isLightInit ? 0x9aa69b : 0x1a241e,
+    isLightInit ? 0xf7fbff : 0xdcece2,
+    isLightInit ? 0x97a6b7 : 0x1a241e,
     isLightInit ? 1.15 : 1.02,
   );
   scene.add(hemiLight);
@@ -113,7 +114,7 @@ export function createFactory3DScene(
   scene.add(keyLight);
   scene.add(keyLight.target);
 
-  const rimLight = new THREE.DirectionalLight(0xa2f5ae, isLightInit ? 0.55 : 1.45);
+  const rimLight = new THREE.DirectionalLight(isLightInit ? 0xcee2ff : 0xa2f5ae, isLightInit ? 0.55 : 1.45);
   rimLight.position.set(10, 8.5, -12);
   scene.add(rimLight);
 
@@ -165,7 +166,9 @@ export function createFactory3DScene(
   // Shade the floor after opaque machinery so it can use early depth rejection.
   floorMesh.renderOrder = 2;
   floorMesh.receiveShadow = true;
-  scene.add(floorMesh);
+  const markings = createFloorMarkings(isLightInit);
+  scene.add(floorMesh, markings.mesh);
+  extraDisposables.push(markings.mesh.material.map, markings.mesh.material, markings.mesh.geometry);
 
   // Instanced Rear Safety Perimeter Fence (Z = -4.8) + Overhead High-Bay LED Strips
   const hallGroup = new THREE.Group();
@@ -1297,15 +1300,16 @@ export function createFactory3DScene(
   }
   function theme(light) {
     invalidate();
-    const bg = light ? 0xe5eae3 : 0x090d0b;
+    const bg = light ? 0xebf1f5 : 0x090d0b;
     scene.background.setHex(bg);
     scene.fog.color.setHex(bg);
     scene.fog.density = light ? 0.015 : 0.019;
     renderer.toneMappingExposure = light ? 1.06 : 1.18;
-    hemiLight.color.setHex(light ? 0xf6faf5 : 0xdcece2);
-    hemiLight.groundColor.setHex(light ? 0x9aa69b : 0x1a241e);
+    hemiLight.color.setHex(light ? 0xf7fbff : 0xdcece2);
+    hemiLight.groundColor.setHex(light ? 0x97a6b7 : 0x1a241e);
     hemiLight.intensity = light ? 1.15 : 1.02;
     keyLight.intensity = light ? 2.4 : 3.4;
+    rimLight.color.setHex(light ? 0xcee2ff : 0xa2f5ae);
     rimLight.intensity = light ? 0.55 : 1.45;
     gripperLight.intensity = light ? 1.4 : 3.4;
     cncInnerLight.intensity = light ? 1.4 : 3.8;
@@ -1313,6 +1317,7 @@ export function createFactory3DScene(
     op40RobotLight.intensity = light ? 0.9 : 3.4;
     op50Light.intensity = light ? 0.9 : 2.9;
     matLib.setTheme(light);
+    markings.setTheme(light);
     if (lightweight) lightweight.setTheme(light);
     else {
       envRT.dispose();

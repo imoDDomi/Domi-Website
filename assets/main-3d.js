@@ -43,12 +43,24 @@ let layout = [];
 root.classList.add('js');
 explainer.hidden = false;
 theme.hidden = menu.hidden = false;
+
+// Only fetch the alternate wide image if the renderer actually failed.
+function syncFallbackImage() {
+  const img = $('.model img');
+  const suffix = root.dataset.theme === 'light' ? '-light' : '';
+  const src = './media/gantry' + suffix + '.webp';
+  if (img.getAttribute('src') === src) return;
+  img.srcset = src + ' 1920w, ./media/gantry-4k' + suffix + '.webp 3840w';
+  img.src = src;
+}
+
 theme.addEventListener('click', () => {
   const light = root.dataset.theme !== 'light';
   root.dataset.theme = light ? 'light' : 'dark';
   theme.setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
-  $('meta[name=theme-color]').content = light ? '#e5eae3' : '#090d0b';
+  $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
   machine?.theme(light);
+  if (root.dataset.line === 'failed') syncFallbackImage();
 });
 
 function closeMenu() {
@@ -162,6 +174,7 @@ function showMode(state) {
   const keepStation = mobile.matches && active > 0;
   const offset = keepStation ? scrollY - layout[active].top : 0;
   root.dataset.line = state;
+  if (state === 'failed') syncFallbackImage();
   $('.model').classList.toggle('live', live);
   all('.live-instruction').forEach((el) => (el.hidden = !live));
   pause.hidden = !live;

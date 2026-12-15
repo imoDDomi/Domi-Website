@@ -41,4 +41,4 @@ If WebGL or the scene module fails, phones show individual station images that s
 
 For an iPhone check, open the deployed page in Brave. Watch the gripper pick up a carrier and the status change from **Positioning** to **Lowering**. Tap **Skills**, choose a different rating and rotate the phone. Check that the selected display reaches its pad, then switch away and return. A viewport emulator cannot verify the device's graphics driver or browser settings.
 
-After changing machine geometry, run `npm run poster` with Chromium available. This regenerates the wide stills, four station views and the short WebP preview from the same Three.js scene. It can take several minutes on a CPU renderer.
+After changing machine geometry or floor markings, run `npm run poster` and `npm run poster -- --light` with Chromium available. Each command regenerates the wide stills, four station views and short WebP preview for one theme. Rendering can take several minutes on a CPU.

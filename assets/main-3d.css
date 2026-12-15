@@ -63,33 +63,27 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #e5eae3;
-  --surface: rgba(248, 251, 246, 0.84);
-  --surface-strong: rgba(251, 253, 249, 0.94);
-  --surface-chip: rgba(235, 241, 233, 0.9);
-  --text: #141c16;
-  --text-soft: #29342c;
-  --muted: #4b594e;
-  --line: rgba(26, 44, 30, 0.14);
-  --line-strong: rgba(26, 44, 30, 0.26);
-  --accent: #00cf0a;
-  --accent-dim: rgba(0, 175, 10, 0.13);
-  --accent-glow: rgba(0, 175, 10, 0.3);
-  --green: #126a22;
+  --bg: #f3f6f8;
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-strong: rgba(255, 255, 255, 0.98);
+  --surface-chip: #f4f7f9;
+  --text: #101f2a;
+  --text-soft: #253947;
+  --muted: #465c69;
+  --line: rgba(35, 66, 85, 0.13);
+  --line-strong: rgba(30, 59, 78, 0.22);
+  --accent: #00794e;
+  --accent-dim: rgba(0, 162, 100, 0.1);
+  --accent-glow: rgba(0, 121, 78, 0.2);
+  --green: #006842;
   --scrim-left: linear-gradient(
     90deg,
-    rgba(229, 234, 227, 0.9) 0%,
-    rgba(229, 234, 227, 0.44) 50%,
-    rgba(229, 234, 227, 0) 100%
+    #f7fafb 0%,
+    rgba(247, 250, 251, 0.97) 19%,
+    rgba(247, 250, 251, 0.90) 33%,
+    rgba(247, 250, 251, 0) 54%
   );
-  --scrim-mobile: linear-gradient(
-    180deg,
-    rgba(229, 234, 227, 0.48) 0%,
-    rgba(229, 234, 227, 0) 22%,
-    rgba(229, 234, 227, 0) 44%,
-    rgba(229, 234, 227, 0.74) 100%
-  );
-  --shadow: rgba(20, 36, 24, 0.16);
+  --shadow: rgba(19, 44, 60, 0.105);
 }
 
 *,
@@ -1845,6 +1839,8 @@ a:focus-visible,
 }
 @media (max-width: 900px), (max-width: 1024px) and (max-height: 550px) and (pointer: coarse) {
   :root {
+    /* The lower edge of the camera contains the station lettering. */
+    --floor-inset: 30px;
     --window: clamp(180px, 31svh, 345px);
     --lift: clamp(30px, 6svh, 64px);
     --top: calc(82px + var(--window) - var(--lift));
@@ -1869,12 +1865,18 @@ a:focus-visible,
     height: calc(74px + var(--window));
     pointer-events: none;
   }
+  .factory-stage.live {
+    padding-bottom: var(--floor-inset);
+  }
+  .hall-backdrop {
+    bottom: var(--floor-inset);
+  }
   /* A single short cycle, requested only after a graphics failure. */
   [data-line='failed'] .model::after {
     content: '';
     position: absolute;
     inset: 68px 0 0;
-    background: url('../media/infeed.webp') 30% center / cover no-repeat;
+    background: var(--infeed-image, url('../media/infeed.webp')) 30% bottom / cover no-repeat;
   }
   .stage-scrim {
     display: none;
@@ -1932,6 +1934,21 @@ a:focus-visible,
   #contact {
     --station-image: url('../media/line.webp');
   }
+  [data-theme='light'] {
+    --infeed-image: url('../media/infeed-light.webp');
+  }
+  [data-theme='light'] #projects {
+    --station-image: url('../media/inspection-light.webp');
+  }
+  [data-theme='light'] #about {
+    --station-image: url('../media/conveyor-light.webp');
+  }
+  [data-theme='light'] #skills {
+    --station-image: url('../media/gauge-light.webp');
+  }
+  [data-theme='light'] #contact {
+    --station-image: url('../media/line-light.webp');
+  }
   [data-line='failed'] .line-section {
     --station-still: '';
     --still-image: var(--station-image);
@@ -1941,7 +1958,7 @@ a:focus-visible,
     position: absolute;
     inset: 68px 0 auto;
     height: calc(var(--top) - 76px);
-    background: var(--still-image, none) center / cover no-repeat;
+    background: var(--still-image, none) center bottom / cover no-repeat;
   }
   .projects-sticky {
     width: 100%;
@@ -2096,15 +2113,17 @@ a:focus-visible,
   :root {
     --top: 76px;
     --lift: 0px;
+    --floor-inset: 62px;
   }
   [data-line='live'] .line-view {
     display: contents;
   }
   .factory-stage.live {
     position: fixed;
+    padding-top: calc(var(--top) + 30px);
   }
   [data-line='failed'] .model::after {
-    top: 0;
+    bottom: var(--floor-inset);
   }
   .factory-stage,
   .line-section:not(.hero-section)::before {
@@ -2113,6 +2132,10 @@ a:focus-visible,
     height: 100svh;
     padding-top: 0;
     width: 54%;
+  }
+  .line-section:not(.hero-section)::before {
+    top: 68px;
+    height: calc(100svh - 68px - var(--floor-inset));
   }
   .line-section {
     min-height: 100svh;
@@ -2154,4 +2177,57 @@ body:has(.economy) .hero-content {
 body:has(.economy) .glass-panel {
   background: var(--surface-strong);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+}
+
+/* Daylight UI. Leave the machine visible beyond the intro's reading area. */
+[data-theme='light'] .stage-scrim {
+  opacity: 1;
+}
+[data-theme='light'] .hero-content h1 {
+  text-shadow: none;
+}
+[data-theme='light'] .hero-content h1 span,
+[data-theme='light'] .brand-mark span {
+  color: var(--accent);
+}
+[data-theme='light'] .cta-primary,
+[data-theme='light'] .skip-link,
+[data-theme='light'] ::selection {
+  color: white;
+}
+[data-theme='light'] .cta-primary {
+  box-shadow: 0 5px 14px var(--accent-glow);
+}
+[data-theme='light'] .cta-primary:hover {
+  background: var(--green);
+}
+:root[data-theme='light'] .glass-panel,
+:root[data-theme='light'] .glass {
+  border-color: var(--line);
+  box-shadow:
+    0 2px 6px rgba(19, 44, 60, 0.04),
+    0 12px 36px var(--shadow);
+}
+
+[data-theme='light'] .status-dot {
+  background: #00a46a;
+  box-shadow: 0 0 0 3px rgba(0, 164, 106, 0.11);
+}
+[data-theme='light'] .explainer-phase {
+  border-color: rgba(0, 121, 78, 0.18);
+}
+[data-theme='light'] :is(.skill-chip, .carrier-item):is(:hover, [aria-pressed='true']) {
+  background: #effbf5;
+  box-shadow: 0 3px 12px rgba(0, 104, 66, 0.09);
+}
+[data-theme='light'] .skill-pips i.lit {
+  background: var(--accent);
+}
+[data-theme='light'] .skill-pips i:not(.lit) {
+  background: #d7e1e6;
+}
+[data-theme='light'] .skill-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
 }

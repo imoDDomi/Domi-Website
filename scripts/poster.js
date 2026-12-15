@@ -6,6 +6,9 @@ import { writeFile } from 'node:fs/promises';
 import { build } from './build.js';
 import { localServer, preview } from './local.js';
 
+// Run with --light to rebuild the alternate showroom previews.
+const light = process.argv.includes('--light');
+const suffix = light ? '-light' : '';
 const manifest = await build();
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
@@ -23,11 +26,12 @@ try {
   });
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
   const factoryUrl = '/' + manifest['assets/factory-3d.js'];
-  const data = await page.evaluate(async (moduleUrl) => {
+  const data = await page.evaluate(async ({ factoryUrl, light }) => {
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
     await document.fonts.ready;
     const canvas = document.querySelector('#factory-canvas');
     canvas.parentElement.classList.add('live');
-    const { createFactory3DScene } = await import(moduleUrl);
+    const { createFactory3DScene } = await import(factoryUrl);
     const mobileMq = { matches: false };
     const scene = createFactory3DScene(canvas, {
       poster: true,
@@ -47,14 +51,18 @@ try {
     for (let stop = 1; stop <= 4; stop++) image.push(await scene.posterImage(2 / 3, stop));
     scene.dispose();
     return image;
-  }, factoryUrl);
-  const preview = await sharp(frames, { join: { animated: true } })
-    .webp({ loop: 1, delay: frames.map(() => 40), quality: 82, minSize: true })
+  }, { factoryUrl, light });
+  const animation = sharp(frames, { join: { animated: true } });
+  // This alternate clip is only used on narrow screens after WebGL fails.
+  if (light) animation.resize(800, 450).removeAlpha();
+  const preview = await animation
+    .webp({ loop: 1, delay: frames.map(() => 40), quality: 82, minSize: true, effort: 5 })
     .toBuffer();
-  await writeFile(new URL('../media/infeed.webp', import.meta.url), preview);
+  await writeFile(new URL('../media/infeed' + suffix + '.webp', import.meta.url), preview);
   const views = ['gantry', 'gantry-4k', 'inspection', 'conveyor', 'gauge', 'line'];
   for (const [i, name] of views.entries()) {
-    await writeFile(new URL('../media/' + name + '.webp', import.meta.url), Buffer.from(data[i], 'base64'));
+    const url = new URL('../media/' + name + suffix + '.webp', import.meta.url);
+    await writeFile(url, Buffer.from(data[i], 'base64'));
   }
   await build();
 } finally {
