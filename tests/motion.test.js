@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from '../assets/vendor/three.module.min.js';
+import { createHomelab } from '../assets/homelab-3d.js';
 import {
   armAngles, beds, createMotion, drivePosition, limits, pitch, robot, slotX, smooth, travel,
 } from '../assets/motion.js';
@@ -123,26 +125,68 @@ test('all stations keep a rigid grip, bounded speeds and clearance during abrupt
     assert.ok(phases.has(phase), phase);
 });
 
+test('all six joints move smoothly and the rendered gripper stays aligned through both transfers', () => {
+  // Exercise the real Three.js hierarchy without a WebGL context or decorative meshes.
+  const scene = new THREE.Scene();
+  const lab = createHomelab(scene, {}, () => new THREE.Object3D(), () => {}, []);
+  const tool = scene.getObjectByName('Drive gripper');
+  const axes = ['y', 'x', 'x', 'z', 'x', 'z'].map((axis, i) => ({
+    joint: scene.getObjectByName('Homelab A' + (i + 1)), axis,
+  }));
+  const m = createMotion(1, 1, 4);
+  const dt = 1 / 120;
+  for (const loadDrive of [true, false]) {
+    m.select({ ...request('homelab'), loadDrive });
+    const ranges = axes.map(() => ({ min: Infinity, max: -Infinity, velocity: 0 }));
+    for (let frame = 0; frame < 21 / dt; frame++) {
+      const state = m.advance(dt);
+      lab.update(state);
+      for (const [i, { joint, axis }] of axes.entries()) {
+        const q = joint.rotation[axis];
+        const r = ranges[i];
+        const velocity = (q - (r.previous ?? q)) / dt;
+        assert.ok(Math.abs(velocity) < Math.PI, joint.name + ' speed');
+        assert.ok(Math.abs(velocity - r.velocity) / dt < 4 * Math.PI, joint.name + ' acceleration');
+        r.min = Math.min(r.min, q);
+        r.max = Math.max(r.max, q);
+        r.previous = q;
+        r.velocity = velocity;
+      }
+      if (state.armClock !== 0) {
+        assert.equal(state.fingers, 0);
+        assert.ok(state.armZ >= 1.25);
+        continue;
+      }
+      const tip = tool.localToWorld(new THREE.Vector3(0, -robot.rise, -robot.reach));
+      const orientation = tool.getWorldQuaternion(new THREE.Quaternion());
+      assert.ok(close(Math.abs(orientation.w), 1), 'gripper stays level and faces the rack');
+      assert.ok(close(tip.x, state.armX) && close(tip.y, state.armY) && close(tip.z, state.armZ));
+    }
+    ranges.forEach(({ min, max }, i) => assert.ok(max - min > 0.1, 'A' + (i + 1) + ' must rotate'));
+    assert.ok(close(m.state.armClock, -Math.PI / 4));
+  }
+});
+
 test('the arm reaches both seats, keeps the drive level and never shares the gantry grip', () => {
   const m = createMotion(1, 1, 4);
   const { x, y, z, upper, lower, rise, reach } = robot;
   const dt = 1 / 120;
   let prev = drivePosition(m.state);
-  const velocities = { armX: 0, armY: 0, armZ: 0 };
+  const velocities = { armX: 0, armY: 0, armZ: 0, armClock: 0 };
   for (const loadDrive of [true, false]) {
     m.select({ ...request('homelab'), loadDrive });
     const phases = new Set();
     for (let i = 0; i < 30 / dt; i++) {
       const before = { ...m.state };
       const s = m.advance(dt);
-      const { base, shoulder, elbow, pitch, yaw } = armAngles(s);
-      // Check the actual tip from forward kinematics, independent of the inverse solver.
+      const { base, shoulder, elbow } = armAngles(s);
+      // Check the wrist centre from forward kinematics.
       const r = upper * Math.cos(shoulder) + lower * Math.cos(shoulder + elbow);
       assert.ok(close(x + Math.sin(base) * r, s.armX));
       assert.ok(close(y + upper * Math.sin(shoulder) + lower * Math.sin(shoulder + elbow) - rise, s.armY));
       assert.ok(close(z + Math.cos(base) * r - reach, s.armZ));
-      assert.ok(close(shoulder + elbow + pitch, 0) && close(base + yaw, 0));
       if (s.fingers > 0) {
+        assert.equal(s.armClock, 0);
         assert.equal(s.held, null);
         assert.equal(s.y, travel);
         assert.equal(s.tray.x, beds.handoff);

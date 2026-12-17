@@ -28,6 +28,7 @@ export const limits = {
   armX: [4.1, 10],
   armY: [2.5, 9],
   armZ: [3.1, 9],
+  armClock: [Math.PI, 4 * Math.PI],
   fingers: [0.35, 3],
 };
 // Peak derivatives of the normalised quintic are 1.875 and 10 / sqrt(3).
@@ -45,15 +46,19 @@ function carrier(x, kind, index) {
   return { kind, index, x, y: seat, seat, offset: career ? 0.75 : 0.91 };
 }
 
-// The tool centre is the centre of a level drive tray. The wrist is above
-// and in front of it. Pitch and yaw compensate for the first three joints.
-export const robot = { x: 23, y: 2.24, z: 0.66, upper: 1.44, lower: 1.53, rise: 0.4, reach: 0.905 };
+// A1–A3 position the wrist centre above and in front of the drive. The
+// flange points down and 30 degrees towards the rack to clear its front.
+export const robot = {
+  x: 23, y: 2.24, z: 0.66, upper: 1.44, lower: 1.53,
+  rise: 0.4, reach: 0.905, flangeAngle: 2 * Math.PI / 3,
+};
 const pickup = { armX: beds.handoff, armY: 1.25, armZ: 0.45 };
 const bay = { armX: beds.rack, armY: 2.08, armZ: 0.12 };
-const rest = { armX: 21.98, armY: 1.91, armZ: 1.25 };
+const rest = { armX: 21.98, armY: 1.91, armZ: 1.25, armClock: -Math.PI / 4 };
 const clearance = 1.65;
+const sinFlange = Math.sin(robot.flangeAngle), cosFlange = Math.cos(robot.flangeAngle);
 
-export function armAngles({ armX, armY, armZ }) {
+export function armAngles({ armX, armY, armZ, armClock = 0 }) {
   const { x, y, z, upper, lower, rise, reach } = robot;
   const dx = armX - x, dy = armY + rise - y, dz = armZ + reach - z;
   const radius = Math.hypot(dx, dz);
@@ -61,7 +66,18 @@ export function armAngles({ armX, armY, armZ }) {
   const elbow = -Math.acos(Math.min(1, Math.max(-1, cosine)));
   const shoulder = Math.atan2(dy, radius) - Math.atan2(lower * Math.sin(elbow), upper + lower * cosine);
   const base = Math.atan2(dx, dz);
-  return { base, shoulder, elbow, pitch: -shoulder - elbow, yaw: -base };
+
+  // Solve the spherical wrist as Z-X-Z in the forearm frame. The positive
+  // bend stays away from the straight-wrist singularity on both paths.
+  const sb = Math.sin(base), cb = Math.cos(base);
+  const se = Math.sin(shoulder + elbow), ce = Math.cos(shoulder + elbow);
+  const nx = -sb * cosFlange;
+  const ny = -ce * sinFlange - se * cb * cosFlange;
+  const nz = -se * sinFlange + ce * cb * cosFlange;
+  const forearmRoll = Math.atan2(nx, -ny);
+  const wristBend = Math.atan2(Math.hypot(nx, ny), nz);
+  const toolRoll = Math.atan2(ce * sb, se * cosFlange + ce * cb * sinFlange) + armClock;
+  return { base, shoulder, elbow, forearmRoll, wristBend, toolRoll };
 }
 
 export function drivePosition(s) {
@@ -211,7 +227,8 @@ export function createMotion(projectCount, careerCount, firstLevel) {
     const outside = { ...lifted, armZ: clearance };
     const aligned = { ...bay, armZ: clearance };
     const start = load ? pickup : bay;
-    yield* drive('Approaching', { ...start, armZ: clearance });
+    // Rotate the empty gripper out of its parked angle before closing in.
+    yield* drive('Approaching', { ...start, armZ: clearance, armClock: 0 });
     yield* drive('Aligning', start);
     yield* drive('Gripping drive', { fingers: 1 });
     if (load) {

@@ -48,7 +48,7 @@ export function createHomelab(scene, M, box, cyl, disposables) {
   box(drive, 0.24, 0.1, 0.081, M.aluminum, 0, 0, 0.477, 0.01);
   const led = box(drive, 0.065, 0.036, 0.018, M.ledOff, 0.25, 0, 0.443, 0, false);
 
-  // The orange arm has five linked pivots and a two-finger end effector.
+  // The six rotary axes form one chain. Jaw travel is a separate actuator.
   const base = group(cell, robot.x, 0, robot.z);
   box(base, 1.08, 0.11, 1.06, M.steelDark, 0, 1.01, 0);
   cyl(base, 0.385, 0.46, 0.56, M.machineTrim, 0, 1.34, 0, 'y', 24);
@@ -75,16 +75,31 @@ export function createHomelab(scene, M, box, cyl, disposables) {
     return node;
   }
   const shoulder = link(turret, 0, robot.upper, 0.36);
-  const elbow = link(shoulder, robot.upper, robot.lower, 0.29);
-  const wrist = group(elbow, 0, 0, robot.lower);
-  pivot(wrist, 0.17, 0.36);
-  const tool = group(wrist);
-  cyl(tool, 0.121, 0.093, 0.25, M.machineTrim, 0, -0.225, 0);
-  cyl(tool, 0.116, 0.116, 0.035, M.aluminum, 0, -0.28, 0);
-  box(tool, 0.4, 0.15, 0.2, M.steelDark, 0, -robot.rise, -0.065, 0.025);
+  const split = robot.lower * 0.52;
+  const elbow = link(shoulder, robot.upper, split, 0.31);
+  const forearm = group(elbow, 0, 0, split);
+  const length = robot.lower - split;
+  cyl(elbow, 0.21, 0.21, 0.095, M.machineTrim, 0, 0, split - 0.035, 'z', 24);
+  cyl(forearm, 0.19, 0.19, 0.044, M.aluminum, 0, 0, 0.034, 'z', 24);
+  cyl(forearm, 0.15, 0.186, length - 0.1, M.actuator, 0, 0, length / 2, 'z', 24);
+  // The raised cover makes the forearm rotation visible from the aisle.
+  box(forearm, 0.12, 0.065, length * 0.63, M.machineTrim, 0, 0.155, length / 2, 0.02);
+  const wrist = group(forearm, 0, 0, length);
+  pivot(wrist, 0.178, 0.36);
+  cyl(wrist, 0.138, 0.153, 0.14, M.machineTrim, 0, 0, 0.157, 'z', 24);
+  const flange = group(wrist);
+  cyl(flange, 0.151, 0.151, 0.065, M.aluminum, 0, 0, 0.259, 'z', 24);
+  cyl(flange, 0.114, 0.13, 0.12, M.steelDark, 0, 0, 0.35, 'z', 24);
+  box(flange, 0.05, 0.024, 0.063, M.actuator, 0, 0.15, 0.259, 0.005);
+  const tool = group(flange);
+  tool.rotation.x = -robot.flangeAngle;
+  tool.name = 'Drive gripper';
+  const axes = [turret, shoulder, elbow, forearm, wrist, flange];
+  axes.forEach((joint, i) => { joint.name = 'Homelab A' + (i + 1); });
+  box(tool, 0.44, 0.15, 0.18, M.machineTrim, 0, -robot.rise, -0.2, 0.025);
   const fingers = [-1, 1].map(() => {
     const part = group(tool, 0, -robot.rise, 0);
-    box(part, 0.057, 0.094, 0.32, M.chrome, 0, 0, -0.286, 0.01);
+    box(part, 0.057, 0.094, 0.18, M.chrome, 0, 0, -0.356, 0.01);
     return part;
   });
 
@@ -183,7 +198,7 @@ export function createHomelab(scene, M, box, cyl, disposables) {
   for (const y of [0.44, 1.17, 1.9]) fan(pc, 0.94, y, 0, 'x');
   fan(pc, -0.37, 1.65, -0.12, 'z');
 
-  const joints = [cradle, drive, turret, shoulder, elbow, wrist, tool];
+  const joints = [cradle, drive, ...axes];
   return {
     moving: [...joints, ...fingers, led],
     batches: [cell, ...joints],
@@ -195,8 +210,9 @@ export function createHomelab(scene, M, box, cyl, disposables) {
       turret.rotation.y = angles.base;
       shoulder.rotation.x = -angles.shoulder;
       elbow.rotation.x = -angles.elbow;
-      wrist.rotation.x = -angles.pitch;
-      tool.rotation.y = angles.yaw;
+      forearm.rotation.z = angles.forearmRoll;
+      wrist.rotation.x = angles.wristBend;
+      flange.rotation.z = angles.toolRoll;
       fingers[1].position.x = 0.1485 + (1 - s.fingers) * 0.034;
       fingers[0].position.x = -fingers[1].position.x;
     },

@@ -2,7 +2,7 @@
 
 [**polohub.de**](https://polohub.de/) · Kempten, Germany
 
-I write control software for industrial gantries and build tools for automation engineers. Scroll along a 46-metre loading gantry or take the guided tour. The CNC cell exchanges project displays, a roller conveyor presents my career, and the gantry sorts skills onto five numbered pads. At the [homelab station](concepts/homelab/), a five-axis arm loads a drive into a server rack.
+I write control software for industrial gantries and build tools for automation engineers. Scroll along a 46-metre loading gantry or take the guided tour. The CNC cell exchanges project displays, a roller conveyor presents my career, and the gantry sorts skills onto five numbered pads. At the [homelab station](concepts/homelab/), a six-axis robot loads a drive into a server rack.
 
 - **Interface** — Semantic HTML, responsive CSS and vanilla JavaScript. The pages ship with their content already in the HTML. Manrope and JetBrains Mono are served locally.
 - **Motion** — Three.js draws the factory and its carriers. A scroll-driven camera follows the line while a separate controller limits speed and acceleration. Live 3D starts automatically on desktop and mobile, falling back to station stills only if WebGL is unavailable.

@@ -118,7 +118,7 @@ const descriptions = [
   'Choose a project to see the gantry exchange carriers between the CNC cell, inspection table and buffer.',
   'The rollers line up the selected milestone for the gripper to lift.',
   'The gantry places the display on a scale from 1 to 5 to show my self-rating.',
-  'The gantry sets down a carrier. A five-axis arm moves the drive between the carrier and the rack.',
+  'The gantry sets down a carrier. A six-axis robot keeps the drive level on its way to the rack.',
   'One overhead rail connects every station, from the loading table to the homelab.',
 ];
 let operation = 'Positioning',
