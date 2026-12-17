@@ -48,18 +48,19 @@ try {
     // Skip the initial wait, then sample the real motion controller at 25 fps.
     // This short, single-play preview needs no video permissions or WebGL.
     for (let i = 0; i < 120; i++) await window.saveFrame(scene.previewFrame(i ? 0.04 : 0.65));
-    for (let stop = 1; stop <= 4; stop++) image.push(await scene.posterImage(2 / 3, stop));
+    for (let stop = 1; stop <= 5; stop++) image.push(await scene.posterImage(2 / 3, stop));
     scene.dispose();
     return image;
   }, { factoryUrl, light });
-  const animation = sharp(frames, { join: { animated: true } });
-  // This alternate clip is only used on narrow screens after WebGL fails.
-  if (light) animation.resize(800, 450).removeAlpha();
-  const preview = await animation
+  // Keep the frame size from the renderer. Resizing the joined strip
+  // can flatten the animation into a single image.
+  const preview = await sharp(frames, { join: { animated: true } })
     .webp({ loop: 1, delay: frames.map(() => 40), quality: 82, minSize: true, effort: 5 })
     .toBuffer();
+  const { pages } = await sharp(preview).metadata();
+  if (pages !== frames.length) throw new Error('The infeed preview lost animation frames.');
   await writeFile(new URL('../media/infeed' + suffix + '.webp', import.meta.url), preview);
-  const views = ['gantry', 'gantry-4k', 'inspection', 'conveyor', 'gauge', 'line'];
+  const views = ['gantry', 'gantry-4k', 'inspection', 'conveyor', 'gauge', 'homelab', 'line'];
   for (const [i, name] of views.entries()) {
     const url = new URL('../media/' + name + suffix + '.webp', import.meta.url);
     await writeFile(url, Buffer.from(data[i], 'base64'));

@@ -267,7 +267,7 @@ function createEpoxyFloorTextures(isLight, economy) {
   const toV = (z) => ((z + 18) / 36) * h;
 
   const zoneX1 = toU(-18.2);
-  const zoneX2 = toU(19.6);
+  const zoneX2 = toU(29.6);
   const zoneZ1 = toV(-3.4);
   const zoneZ2 = toV(2.85);
 
@@ -292,12 +292,14 @@ function createEpoxyFloorTextures(isLight, economy) {
     if (!isLight) {
       pool(beds.inspection, 0.45, 4.8, 3.2, 'rgba(0,115,31,.46)');
       pool(beds.skills, 0.45, 5.2, 3.6, 'rgba(0,155,37,.62)');
+      pool(beds.homelab, 0.45, 7.1, 3.7, 'rgba(0,140,37,.50)');
     }
     for (const [x, rx, depth] of [
       [beds.cnc, 3.8, 2.4],
       [beds.inspection, 2.9, 1.8],
       [beds.career, 5.2, 1.1],
       [beds.skills, 4.2, 1.8],
+      [beds.homelab, 6.8, 2.35],
     ]) {
       pool(x, 0.38, rx, depth, isLight ? 'rgba(12,31,46,.48)' : 'rgba(0,0,0,.73)');
     }
@@ -326,16 +328,18 @@ function createEpoxyFloorTextures(isLight, economy) {
 }
 
 // Keep lettering independent of the 72 m floor texture and its reflections.
-// A single atlas and draw call cover all four stations, also in economy mode.
+// One 256-pixel row per station, drawn in a single pass in both render modes.
 export function createFloorMarkings(isLight) {
   const stations = [
     [beds.infeed, 'INTRO', 4.1],
     [1.2, 'PROJECTS', 5.2],
     [beds.career, 'CAREER', 4.5],
     [beds.skills, 'SKILLS', 4.1],
+    [beds.homelab, 'HOMELAB', 5],
   ];
   const atlas = document.createElement('canvas');
-  atlas.width = atlas.height = 1024;
+  atlas.width = 1024;
+  atlas.height = stations.length * 256;
   const row = atlas.height / stations.length;
   const map = new THREE.CanvasTexture(atlas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -600,6 +604,12 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),
+    actuator: new THREE.MeshStandardMaterial({
+      color: 0xff620c,
+      metalness: 0.29,
+      roughness: 0.34,
+    }),
+    fanLight: new THREE.MeshBasicMaterial({ color: 0x7dffbd, toneMapped: false }),
     robotBody: new THREE.MeshPhysicalMaterial({
       color: isLight ? 0xc0cfdc : 0x4c5951,
       metalness: 0.62,
@@ -850,6 +860,8 @@ export function lightweightMaterials(library, light) {
     machineBody: [0x38483f, 0.11],
     machineTrim: [0x1d2722, 0.08],
     robotBody: [0x697b71, 0.26],
+    actuator: [0xff7319, 0.28],
+    fanLight: [0x7dffbd, -1],
     steelDark: [0x2a3730, 0.14],
     polymer: [0x151b18, 0.04],
     granite: [0x212d27, 0.13],

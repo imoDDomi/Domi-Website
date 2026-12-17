@@ -20,6 +20,8 @@ const sections = all('main > section');
 const projects = all('.project');
 const milestones = all('.milestone');
 const skills = all('.skill');
+const driveCycle = $('.drive-cycle');
+let loadDrive = true;
 const tabs = all('.tabs button');
 const dock = $('.projects-dock');
 const progress = $('.progress');
@@ -108,6 +110,7 @@ const names = [
   'Automated Pick & Place',
   'Career & Education',
   'Skill Measurement',
+  'Homelab · Drive transfer',
   'Full Line Overview',
 ];
 const descriptions = [
@@ -115,7 +118,8 @@ const descriptions = [
   'Choose a project to see the gantry exchange carriers between the CNC cell, inspection table and buffer.',
   'The rollers line up the selected milestone for the gripper to lift.',
   'The gantry places the display on a scale from 1 to 5 to show my self-rating.',
-  'One overhead rail connects the loading station, CNC cell, conveyors and measurement bench.',
+  'The gantry sets down a carrier. A five-axis arm moves the drive between the carrier and the rack.',
+  'One overhead rail connects every station, from the loading table to the homelab.',
 ];
 let operation = 'Positioning',
   operationStation = 'home';
@@ -127,6 +131,7 @@ function updateTelemetry() {
     name,
     labels.milestones[milestone].title,
     labels.skills[skill].title,
+    'Homelab',
     'Full production line',
   ];
   const station = sections[active].id;
@@ -134,6 +139,11 @@ function updateTelemetry() {
     active === 3 ? 'Level ' + labels.skills[skill].level + '/5' : machine ? operation : 'Overview';
   phase.textContent = paused ? 'Paused' : label;
   const action = operationStation !== station ? 'Changing station' : operation;
+  const ready = operationStation === 'homelab' && operation === (loadDrive ? 'Installed' : 'Unloaded');
+  driveCycle.disabled = paused || !ready;
+  driveCycle.textContent = ready
+    ? (loadDrive ? 'Unload drive' : 'Load drive')
+    : (loadDrive ? 'Loading…' : 'Unloading…');
   hud.textContent = paused ? 'Animation paused' : machine ? action + ' · ' + texts[active] : texts[active];
   const settled = machine && operationStation === 'projects' && operation === 'Clamped' && !paused;
   $('.dock-status').textContent =
@@ -142,7 +152,7 @@ function updateTelemetry() {
 }
 
 function updateScene(force = false) {
-  const key = [active, project, skill, milestone, paused].join('/');
+  const key = [active, project, skill, milestone, paused, loadDrive].join('/');
   if (!force && previousScene === key) return;
   previousScene = key;
   const station = sections[active].id;
@@ -153,7 +163,7 @@ function updateScene(force = false) {
   $('.explainer-desc').textContent =
     active === 3 ? skills[skill].querySelector('.description').textContent : descriptions[active];
   explainer.hidden = !machine && active !== 3;
-  machine?.select({ station, project, milestone, skill, level: item.level });
+  machine?.select({ station, project, milestone, skill, level: item.level, loadDrive });
   updateTelemetry();
 }
 function togglePause(value) {
@@ -178,6 +188,7 @@ function showMode(state) {
   $('.model').classList.toggle('live', live);
   all('.live-instruction').forEach((el) => (el.hidden = !live));
   pause.hidden = !live;
+  driveCycle.hidden = !live;
   tour.hidden = !live;
   // Moving between inline images and one shared live view changes the
   // height of every previous section. Keep the same card under the reader.
@@ -268,6 +279,17 @@ function chooseProject(index, manual = false) {
   }
   if (active >= 0) updateScene();
 }
+$('.lab-views').addEventListener('change', () => {
+  stopTour();
+  measureScroll();
+  focusStation(4);
+});
+driveCycle.addEventListener('click', () => {
+  stopTour();
+  loadDrive = !loadDrive;
+  focusStation(4);
+  updateScene();
+});
 $('.pager').hidden = count === 1;
 $('.prev').addEventListener('click', () => chooseProject(project - 1, true));
 $('.next').addEventListener('click', () => chooseProject(project + 1, true));
@@ -490,7 +512,16 @@ function startTour() {
           ],
         ]
       : []),
-    [() => go(4), 4400],
+    [
+      () => {
+        loadDrive = true;
+        go(4);
+        updateScene();
+      },
+      4200,
+      'Installed',
+    ],
+    [() => go(5), 4400],
     [stopTour, 0],
   ];
   function step() {

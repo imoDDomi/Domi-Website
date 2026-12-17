@@ -92,6 +92,9 @@ test('local assets, no tracking, navigation, both themes, legal notices and alwa
 
 test('project keyboard controls wrap, with private work kept abstract', async ({ page }) => {
   await page.goto(base + '/#projects');
+  // Wait for the initial fragment navigation before sending arrow keys.
+  await expect(page.locator('html')).toHaveAttribute('data-station', 'projects');
+  await expect(page.locator('.project:visible')).toHaveId('project-1');
   await page.locator('.tabs button').first().focus();
   for (let i = 1; i <= 5; i++) {
     await page.keyboard.press('ArrowRight');
@@ -168,7 +171,7 @@ test('mobile menu, touch, swipe and short viewports', async ({ browser, browserN
   ]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
-    for (const id of ['home', 'projects', 'about', 'skills', 'contact']) {
+    for (const id of ['home', 'projects', 'about', 'skills', 'homelab', 'contact']) {
       const result = await page.evaluate(async (id) => {
         const el = document.getElementById(id);
         el.scrollIntoView({ behavior: 'instant' });
@@ -357,12 +360,12 @@ async function observeScene(page) {
   });
 }
 
-test('one continuous line carries real loads through CNC, career and the selected rating', async ({
+test('one continuous line carries loads through CNC, career, skills and homelab', async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'The software WebGL test targets Chromium.');
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1060, height: 724 });
   await observeScene(page);
@@ -415,8 +418,17 @@ test('one continuous line carries real loads through CNC, career and the selecte
   expect(gauge.skill).toBe(index);
   expect(gauge.gauge).toBeCloseTo(slotX(skills[index].level));
   expect(gauge.position[0]).toBeGreaterThan(career.position[0]);
+  await visit('homelab');
+  await page.locator('.lab-views label').filter({ hasText: 'Software' }).click();
+  await expect(page.locator('.lab-units span:visible')).toHaveCount(3);
+  await expect(page.locator('.lab-units span:visible').nth(1)).toContainText('snapshots');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.lab-units span:visible').first()).toContainText('home network');
+  const lab = await settle('Installed', 4);
+  expect(lab.position[0]).toBeGreaterThan(gauge.position[0]);
+  await expect(page.locator('.drive-cycle')).toBeEnabled();
   await visit('contact');
-  const end = await settle('Online', 4);
+  const end = await settle('Online', 5);
   expect(end.position[0]).toBeGreaterThan(gauge.position[0]);
   await visit('home');
   await page.waitForFunction(() => window.samples.at(-1).position[0] < -15);
@@ -424,16 +436,16 @@ test('one continuous line carries real loads through CNC, career and the selecte
     collisions: window.samples.flatMap((frame) => frame.collisions).slice(0, 5),
     phases: [...new Set(window.samples.map((frame) => frame.phase))],
     carried: [...new Set(window.samples.map((frame) => frame.held))],
-    between: [0, 1, 2, 3].map((i) =>
+    between: [0, 1, 2, 3, 4].map((i) =>
       window.samples.some((s) => s.progress > i + 0.2 && s.progress < i + 0.8),
     ),
   }));
   expect(stats.collisions).toEqual([]);
   expect(stats.phases).toEqual(
-    expect.arrayContaining(['Opening CNC', 'Unloading', 'Transfer', 'Indexing', 'Measuring']),
+    expect.arrayContaining(['Opening CNC', 'Unloading', 'Transfer', 'Indexing', 'Measuring', 'Inserting']),
   );
-  expect(stats.carried).toEqual(expect.arrayContaining(['project', 'career', 'skill']));
-  expect(stats.between).toEqual([true, true, true, true]);
+  expect(stats.carried).toEqual(expect.arrayContaining(['project', 'career', 'skill', 'tray']));
+  expect(stats.between).toEqual([true, true, true, true, true]);
   expect(errors).toEqual([]);
 });
 
@@ -515,7 +527,7 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     const stills = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('request', (req) => {
-      if (/\/(infeed|inspection|conveyor|gauge|line)(-light)?\.webp$/.test(req.url())) stills.push(req.url());
+      if (/\/(infeed|inspection|conveyor|gauge|homelab|line)(-light)?\.webp$/.test(req.url())) stills.push(req.url());
     });
     await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { value: 6 }));
     await observeScene(page);
@@ -647,16 +659,19 @@ test('mobile starts 3D even under reduced motion and falls back to station still
       .locator('.model')
       .evaluate((el) => getComputedStyle(el, '::after').backgroundImage);
     expect(animation).toContain('/media/infeed.webp');
-    const preview = await page.request.get(base + '/media/infeed.webp');
-    const meta = await sharp(await preview.body(), { animated: true }).metadata();
-    expect(meta.loop).toBe(1);
-    expect(meta.pages).toBeGreaterThan(1);
-    expect(meta.delay.reduce((sum, delay) => sum + delay, 0)).toBeLessThan(5000);
+    for (const suffix of ['', '-light']) {
+      const preview = await page.request.get(base + '/media/infeed' + suffix + '.webp');
+      const meta = await sharp(await preview.body(), { animated: true }).metadata();
+      expect(meta.loop).toBe(1);
+      expect(meta.pages).toBeGreaterThan(1);
+      expect(meta.delay.reduce((sum, delay) => sum + delay, 0)).toBeLessThan(5000);
+    }
     await expect(page.locator('.model')).toHaveCSS('position', 'absolute');
     for (const [section, view] of [
       ['projects', 'inspection'],
       ['about', 'conveyor'],
       ['skills', 'gauge'],
+      ['homelab', 'homelab'],
       ['contact', 'line'],
     ]) {
       await page.locator(`.hud-station-btn[href="#${section}"]`).tap();
@@ -671,9 +686,11 @@ test('mobile starts 3D even under reduced motion and falls back to station still
     const images = await page.evaluate(() => [
       getComputedStyle(document.querySelector('.model'), '::after').backgroundImage,
       getComputedStyle(document.querySelector('#skills'), '::before').backgroundImage,
+      getComputedStyle(document.querySelector('#homelab'), '::before').backgroundImage,
     ]);
     expect(images[0]).toContain('/media/infeed-light.webp');
     expect(images[1]).toContain('/media/gauge-light.webp');
+    expect(images[2]).toContain('/media/homelab-light.webp');
     await page.locator('.theme').tap();
     await expect(page.locator('.model img')).toHaveAttribute('src', './media/gantry.webp');
   } finally {

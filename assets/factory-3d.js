@@ -12,22 +12,25 @@ import {
 } from './pbr-3d.js';
 import { beds, slotX, createMotion, smooth } from './motion.js';
 import { createFrameBudget, pixelRatios } from './render-quality.js';
+import { createHomelab } from './homelab-3d.js';
 
-// Stations share a continuous camera path and a single 36 m rail. Horizontal
+// Stations share a continuous camera path and a single 46 m rail. Horizontal
 // framing leaves the active machine clear of the glass panels on desktop.
 const shots = [
   { pos: [-15.8, 4.7, 10.6], look: [-3.2, 2.55, -0.35], fov: 37, shift: 0 },
   { pos: [5.3, 4.15, 11.6], look: [1.0, 1.86, 0.1], fov: 45, shift: 0.165 },
   { pos: [8.6, 3.95, 11.15], look: [10.2, 1.79, 0.22], fov: 46, shift: -0.212 },
   { pos: [15.15, 3.92, 11.65], look: [16.25, 1.8, 0.3], fov: 44, shift: -0.215 },
-  { pos: [22.2, 6.2, 12.8], look: [4.2, 2.1, -0.4], fov: 38, shift: -0.155 },
+  { pos: [22.25, 4.52, 12.75], look: [23.9, 2.12, 0.25], fov: 43, shift: -0.16 },
+  { pos: [37.6, 8.5, 12], look: [20.4, 2, -0.3], fov: 43, shift: -0.16 },
 ];
 const compactShots = [
   { pos: [-18.2, 5.25, 13.2], look: [-7.9, 2.05, -0.2], fov: 39, shift: 0 },
   { pos: [5.6, 4.3, 11.1], look: [1.1, 2.15, 0], fov: 45, shift: 0 },
   { pos: [7.6, 3.8, 10.1], look: [10.2, 2, 0.3], fov: 48, shift: 0 },
   { pos: [14.68, 3.68, 10.1], look: [16.25, 2.02, 0.35], fov: 48, shift: 0 },
-  { pos: [23.7, 6, 15.6], look: [7.5, 2.05, -0.3], fov: 36, shift: 0 },
+  { pos: [22.35, 4.35, 10.6], look: [23.85, 2.24, 0.23], fov: 49, shift: 0 },
+  { pos: [36, 8.5, 13], look: [19, 2, -0.3], fov: 43, shift: 0 },
 ];
 export function createFactory3DScene(
   canvasEl,
@@ -107,7 +110,7 @@ export function createFactory3DScene(
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 40;
   keyLight.shadow.camera.left = -18;
-  keyLight.shadow.camera.right = 18;
+  keyLight.shadow.camera.right = 29;
   keyLight.shadow.camera.top = 11;
   keyLight.shadow.camera.bottom = -11;
   keyLight.shadow.bias = -0.0004;
@@ -136,6 +139,9 @@ export function createFactory3DScene(
   const op50Light = new THREE.PointLight(0x78ff88, isLightInit ? 0.9 : 2.9, 7.2, 1.7);
   op50Light.position.set(16.4, 3.0, 0.9);
   scene.add(op50Light);
+  const labLight = new THREE.PointLight(0xfff6e8, isLightInit ? 1.8 : 5, 9.5, 1.6);
+  labLight.position.set(beds.homelab, 4.6, 3.65);
+  scene.add(labLight);
 
   // 2. HELPERS & INDUSTRIAL HALL ARCHITECTURE
   const obstacleMeshes = [];
@@ -175,7 +181,7 @@ export function createFactory3DScene(
   scene.add(hallGroup);
   const dummy = new THREE.Object3D();
 
-  const fencePostsCount = 14;
+  const fencePostsCount = 16;
   const fenceInst = new THREE.InstancedMesh(geoCache.rawBox(0.09, 2.35, 0.09), M.steelDark, fencePostsCount);
   for (let i = 0; i < fencePostsCount; i++) {
     dummy.position.set(-20 + i * 3.4, 1.175, -4.8);
@@ -187,20 +193,19 @@ export function createFactory3DScene(
   fenceInst.instanceMatrix.needsUpdate = true;
   hallGroup.add(fenceInst);
 
-  addBox(hallGroup, 46, 0.055, 0.055, M.steelDark, 2.2, 2.28, -4.8, 0.01, false);
-  addBox(hallGroup, 46, 0.055, 0.055, M.steelDark, 2.2, 1.18, -4.8, 0.01, false);
-  addBox(hallGroup, 46, 0.055, 0.055, M.steelDark, 2.2, 0.25, -4.8, 0.01, false);
+  for (const y of [2.28, 1.18, 0.25])
+    addBox(hallGroup, 52, 0.055, 0.055, M.steelDark, 5.5, y, -4.8, 0.01, false);
 
   const ceilingLightMat = new THREE.MeshBasicMaterial({ color: 0xeaf4ec });
   extraDisposables.push(ceilingLightMat);
-  for (let lx = -16; lx <= 22; lx += 7.6) {
+  for (let lx = -16; lx <= 30; lx += 7.6) {
     addBox(hallGroup, 4.4, 0.08, 0.28, M.steelDark, lx, 8.6, -0.8, 0.02, false);
     const strip = new THREE.Mesh(geoCache.rawBox(4.1, 0.04, 0.16), ceilingLightMat);
     strip.position.set(lx, 8.55, -0.8);
     hallGroup.add(strip);
   }
 
-  // 3. FULL-LENGTH 36m OVERHEAD LINEAR LOADING GANTRY (HIGH CLEARANCE Y=5.55m)
+  // 3. FULL-LENGTH OVERHEAD LINEAR LOADING GANTRY (HIGH CLEARANCE Y=5.55m)
   const gantryGroup = new THREE.Group();
   scene.add(gantryGroup);
 
@@ -208,11 +213,11 @@ export function createFactory3DScene(
   const BEAM_Y = 5.55;
   const BEAM_Z = -0.35;
   const BEAM_MIN_X = -17.2;
-  const BEAM_MAX_X = 18.8;
+  const BEAM_MAX_X = 28.8;
   const BEAM_LEN = BEAM_MAX_X - BEAM_MIN_X;
   const BEAM_MID_X = (BEAM_MIN_X + BEAM_MAX_X) / 2;
 
-  const stanchionXs = [-16.8, -8.4, 0.0, 8.4, 17.8];
+  const stanchionXs = [-16.8, -8.4, 0.0, 8.4, 17.8, 28.2];
   for (const sx of stanchionXs) {
     addBox(gantryGroup, 0.88, 0.1, 1.28, M.steelDark, sx, 0.05, -2.15, 0.02);
     addBox(gantryGroup, 0.96, 0.04, 1.36, M.chrome, sx, 0.02, -2.15, 0.01, false);
@@ -225,7 +230,7 @@ export function createFactory3DScene(
     brace.rotation.x = Math.PI / 4;
   }
 
-  // Main 36m Extruded Brushed Aluminum Overhead Girder Beam
+  // Main extruded overhead girder
   addBox(gantryGroup, BEAM_LEN, 0.56, 0.5, M.aluminum, BEAM_MID_X, BEAM_Y, BEAM_Z, 0.045);
   addBox(
     gantryGroup,
@@ -270,15 +275,15 @@ export function createFactory3DScene(
   addBox(gantryGroup, 0.04, 0.36, 0.05, M.ledGreen, BEAM_MIN_X - 0.12, BEAM_Y, BEAM_Z + 0.33, 0.01, false);
   addBox(gantryGroup, 0.04, 0.36, 0.05, M.ledGreen, BEAM_MAX_X + 0.12, BEAM_Y, BEAM_Z + 0.33, 0.01, false);
 
-  // Instanced Machined Gear Rack Teeth along the 36m beam face
-  const toothCount = 148;
+  // Preserve the rack pitch across the extended beam.
+  const toothCount = Math.round((BEAM_LEN - 1) / 0.237);
   const rackInst = new THREE.InstancedMesh(geoCache.rawBox(0.08, 0.075, 0.045), M.steelDark, toothCount);
   rackInst.frustumCulled = false;
   rackInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   gantryGroup.add(rackInst);
 
   // Keep the chain above the rear support arms along the whole travel.
-  const CHAIN_LINKS = 185;
+  const CHAIN_LINKS = 205;
   const chainInst = new THREE.InstancedMesh(geoCache.rawBox(0.189, 0.115, 0.2), M.polymer, CHAIN_LINKS);
   // The illuminated insert is flush with the front of each link. Its other
   // five faces are inside the chain or face the back wall.
@@ -322,9 +327,9 @@ export function createFactory3DScene(
     const R = 0.24;
     const topY = baseY + R * 2;
     const attachX = carriageX + 0.45;
-    // Keep 350 mm of return run even at the last pad. The bend moves
+    // Keep 350 mm of return run even at the handoff. The bend moves
     // half as fast as the carriage, so the length never changes.
-    const lastAttach = slotX(5) + 0.45;
+    const lastAttach = beds.handoff + 0.45;
     const totalStraight = lastAttach - anchorX + 0.7;
     const turnX = (anchorX + attachX + totalStraight) * 0.5;
 
@@ -655,7 +660,7 @@ export function createFactory3DScene(
   const hmiTex1 = createHmiScreenTexture('LINE CONTROL // AUTO', [
     'PORTFOLIO : DOMINIK POLO',
     'STATUS    : RUNNING SMOOTHLY',
-    'STATIONS  : 01 -> 05 ONLINE',
+    'STATIONS  : 01 -> 06 ONLINE',
     'MODE      : AUTOMATIC',
   ]);
   extraDisposables.push(hmiTex1);
@@ -909,9 +914,12 @@ export function createFactory3DScene(
     }
   }
 
+  const lab = createHomelab(scene, M, addBox, addCyl, extraDisposables);
+
   // Group stationary parts of each station by material, preserving moving
   // assemblies and display screens as separate objects.
   const moving = new Set([
+    ...lab.moving,
     xCarriage,
     chainInst,
     chainLedInst,
@@ -951,6 +959,7 @@ export function createFactory3DScene(
     op40,
     robotBase,
     op50,
+    ...lab.batches,
     ...carriers.map((c) => c.g),
     xCarriage,
     zMastGroup,
@@ -984,6 +993,7 @@ export function createFactory3DScene(
   if (lowPower) simplify(isLightInit);
   let previousBelt = 0;
   function applyMotion(clock) {
+    lab.update(gantry);
     const { x, y, open, held, hatch, clamp, scan, belt, stops } = gantry;
     xCarriage.position.x = x;
     zMastGroup.position.y = y - BEAM_Y;
@@ -1056,7 +1066,7 @@ export function createFactory3DScene(
     // therefore follows the same track as normal scrolling, in either direction.
     const delta = targetProgress - progress;
     progress += snap ? delta : THREE.MathUtils.clamp(delta * (1 - Math.exp(-9 * dt)), -dt * 2.75, dt * 2.75);
-    const i = Math.min(3, Math.floor(progress));
+    const i = Math.min(path.length - 2, Math.floor(progress));
     const a = path[i],
       b = path[i + 1],
       t = smooth(progress - i);
@@ -1072,13 +1082,19 @@ export function createFactory3DScene(
       ) * weight;
     targetEye.x += dx * 0.69;
     targetLook.x += dx * 0.88;
+    // Follow the loaded arm in a shallow arc without losing the floor label.
+    const labWeight = smooth(Math.max(0, 1 - Math.abs(4 - progress)));
+    const swing = labWeight * (gantry.armX - 21.98) / (beds.rack - 21.98);
+    targetEye.x += 1.24 * swing;
+    targetEye.z -= 0.25 * swing;
+    targetLook.x += 0.22 * swing;
     const desiredFov = a.fov + (b.fov - a.fov) * t;
     const introWeight = 1 - smooth(Math.min(progress, 1));
     const introOffset = compact ? 0 : THREE.MathUtils.clamp((1.98 - camera.aspect) * 0.24, 0, 0.052);
     const desiredShift = a.shift + (b.shift - a.shift) * t - introOffset * introWeight;
     const scale = compact
-      ? Math.max(1, (1.22 + 0.31 * introWeight) / camera.aspect)
-      : Math.max(1, (1.58 + 0.25 * introWeight) / camera.aspect);
+      ? Math.max(1, (1.22 + 0.31 * introWeight + 0.12 * labWeight) / camera.aspect)
+      : Math.max(1, (1.58 + 0.25 * introWeight + 0.11 * labWeight) / camera.aspect);
     targetEye.sub(targetLook).multiplyScalar(scale).add(targetLook);
     if (!compact) {
       targetEye.x += pointerX * 0.32;
@@ -1207,7 +1223,7 @@ export function createFactory3DScene(
     camera.layers.set(railLayer);
     if (gantry.station === 'skills') camera.layers.enable(skillLayer);
   }
-  const resting = new Set(['Measured', 'Clamped', 'Presenting', 'Online']);
+  const resting = new Set(['Measured', 'Clamped', 'Presenting', 'Installed', 'Unloaded', 'Online']);
   let startCheck;
   function animate(ts) {
     try {
@@ -1316,6 +1332,7 @@ export function createFactory3DScene(
     op30Light.intensity = light ? 0.8 : 2.6;
     op40RobotLight.intensity = light ? 0.9 : 3.4;
     op50Light.intensity = light ? 0.9 : 2.9;
+    labLight.intensity = light ? 1.8 : 5;
     matLib.setTheme(light);
     markings.setTheme(light);
     if (lightweight) lightweight.setTheme(light);
@@ -1356,7 +1373,7 @@ export function createFactory3DScene(
       projectScreens.clear();
       for (const carrier of carriers) paint(carrier);
       if (stop) {
-        const station = ['home', 'projects', 'about', 'skills', 'contact'][stop];
+        const station = ['home', 'projects', 'about', 'skills', 'homelab', 'contact'][stop];
         controller.select({ station, project: 0, milestone: 0, skill: 0, level: skills[0].level });
         controller.advance(30);
         targetProgress = stop;
@@ -1385,7 +1402,7 @@ export function createFactory3DScene(
       controller.select(request);
     },
     setProgress(value) {
-      const next = THREE.MathUtils.clamp(value, 0, 4);
+      const next = THREE.MathUtils.clamp(value, 0, shots.length - 1);
       if (next !== targetProgress && !raf) resume();
       targetProgress = next;
     },

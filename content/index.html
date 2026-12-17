@@ -36,7 +36,8 @@
       <a href="#projects"><span class="step-num" aria-hidden="true">02</span> Projects</a>
       <a href="#about"><span class="step-num" aria-hidden="true">03</span> Career</a>
       <a href="#skills"><span class="step-num" aria-hidden="true">04</span> Skills</a>
-      <a href="#contact"><span class="step-num" aria-hidden="true">05</span> Contact</a>
+      <a href="#homelab"><span class="step-num" aria-hidden="true">05</span> Homelab</a>
+      <a href="#contact"><span class="step-num" aria-hidden="true">06</span> Contact</a>
     </nav>
 
     <div class="nav-actions">
@@ -156,9 +157,47 @@
       </div>
     </section>
 
+    <section class="line-section homelab-section" id="homelab" aria-labelledby="homelab-heading">
+      <div class="station-panel-wide lab-panel glass-panel">
+        <span class="eyebrow"><span class="status-dot"></span>Station 05 / Homelab</span>
+        <h2 id="homelab-heading">My <span>homelab.</span></h2>
+        <p>I run two NAS systems and build PCs as a hobby. I sometimes help friends and acquaintances with their own builds, and I never charge for my time.</p>
+        <fieldset class="lab-views">
+          <legend class="sr-only">Explore my home setup</legend>
+          <label><input class="sr-only" type="radio" name="lab-view" value="hardware" checked>Hardware</label>
+          <label><input class="sr-only" type="radio" name="lab-view" value="software">Software</label>
+          <label><input class="sr-only" type="radio" name="lab-view" value="home">Home use</label>
+        </fieldset>
+        <dl class="lab-units" aria-live="polite">
+          <dt>NAS 01</dt>
+          <dd><strong>Unraid · Server rack</strong>
+            <span>6 cores · 32 GB RAM · 8 × 8 TB</span>
+            <span>Containers and virtual machines</span>
+            <span>Trying out apps on my home network</span>
+          </dd>
+          <dt>NAS 02</dt>
+          <dd><strong>TrueNAS SCALE · Mid-tower</strong>
+            <span>4 cores · 64 GB ECC · 4 × 6 TB</span>
+            <span>Storage pools and snapshots</span>
+            <span>Keeping copies of my files and photos</span>
+          </dd>
+          <dt>PC 01</dt>
+          <dd><strong>Desktop · Full tower</strong>
+            <span>8 cores · 32 GB RAM · 16 GB VRAM</span>
+            <span>Code editor and hardware monitoring tools</span>
+            <span>Building PCs and testing cooling setups</span>
+          </dd>
+        </dl>
+        <div class="lab-footer">
+          <small>Example configuration</small>
+          <button type="button" class="tour-btn drive-cycle" hidden>Unload drive</button>
+        </div>
+      </div>
+    </section>
+
     <section class="line-section contact-section" id="contact" aria-labelledby="contact-heading">
       <div class="dispatch-card glass-panel">
-        <span class="eyebrow"><span class="status-dot"></span> STATION 05 / CONTACT</span>
+        <span class="eyebrow"><span class="status-dot"></span> STATION 06 / CONTACT</span>
         <h2 id="contact-heading">Let’s talk automation.</h2>
         <a class="dispatch-email" href="mailto:kontakt@polohub.de">
           kontakt@polohub.de
@@ -192,7 +231,8 @@
       <a class="hud-station-btn" href="#projects"><b>02</b> Projects</a>
       <a class="hud-station-btn" href="#about"><b>03</b> Career</a>
       <a class="hud-station-btn" href="#skills"><b>04</b> Skills</a>
-      <a class="hud-station-btn" href="#contact"><b>05</b> Contact</a>
+      <a class="hud-station-btn" href="#homelab"><b>05</b> Homelab</a>
+      <a class="hud-station-btn" href="#contact"><b>06</b> Contact</a>
     </div>
     <div class="hud-controls">
       <div class="hud-live-status" aria-hidden="true">

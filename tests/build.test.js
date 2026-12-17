@@ -38,6 +38,8 @@ test('build outputs content-hashed CSS/JS assets and rewrites HTML and ESM refer
     assert.ok(indexHtml.includes('./' + manifest['assets/main-3d.js']));
     assert.ok(!indexHtml.includes('./assets/main-3d.css'));
     assert.ok(!indexHtml.includes('./assets/main-3d.js'));
+    assert.match(indexHtml, /id="homelab"/);
+    for (const suffix of ['', '-light']) await stat(join(output, 'media/homelab' + suffix + '.webp'));
 
     for (const page of ['impressum.html', 'datenschutz.html']) {
       const html = await readFile(join(output, page), 'utf8');
@@ -53,6 +55,7 @@ test('build outputs content-hashed CSS/JS assets and rewrites HTML and ESM refer
     for (const dep of [
       'assets/vendor/three.module.min.js',
       'assets/pbr-3d.js',
+      'assets/homelab-3d.js',
       'assets/motion.js',
       'assets/render-quality.js',
     ]) {
