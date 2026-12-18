@@ -158,6 +158,13 @@ test('all three cabinets share a scale and the 4U opening matches the drive path
       local.rotation.y = 0;
       const dims = new THREE.Box3().setFromObject(local).getSize(new THREE.Vector3()).divideScalar(0.004);
       assert.ok(Math.abs(dims.x - depth) <= 5 && Math.abs(dims.y - height) <= 5 && Math.abs(dims.z - width) <= 5);
+      if (name === 'desktop') {
+        const dimms = local.getObjectByName('Desktop memory');
+        const cooler = new THREE.Box3().setFromObject(local.getObjectByName('Desktop CPU cooler'), true);
+        const ram = new THREE.Box3().setFromObject(dimms, true);
+        assert.equal(dimms.children.length, 4);
+        assert.ok((ram.min.x - cooler.max.x) / 0.004 > 10, 'front CPU fan clears all four DIMMs by over 10 mm');
+      }
     } else {
       assert.ok(Math.abs((size.max.x - size.min.x) / 0.004 - width) < 2);
     }

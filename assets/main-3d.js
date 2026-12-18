@@ -22,11 +22,9 @@ const milestones = all('.milestone');
 const skills = all('.skill');
 const driveCycle = $('.drive-cycle');
 const systems = all('.lab-views input');
-const systemNotes = {
-  unraid: ['Unraid · Rack', 'A 4U storage chassis sits inside a 12U cabinet. The glass door opens before the robot reaches in.'],
-  truenas: ['TrueNAS SCALE · Q500L', 'A Mini-ITX board and two 4 TB drives fit inside this compact case.'],
-  desktop: ['Desktop · 500DX', 'A glass side panel reveals the twin-tower air cooler and the graphics card.'],
-};
+const systemNotes = Object.fromEntries(all('.lab-units dd').map((unit) => [
+  unit.dataset.unit, [unit.querySelector('strong').textContent, unit.querySelector('span').textContent],
+]));
 let loadDrive = true;
 const tabs = all('.tabs button');
 const dock = $('.projects-dock');
@@ -142,8 +140,9 @@ function updateTelemetry() {
   ];
   const station = sections[active].id;
   const system = selectedSystem();
+  const hardware = system === 'desktop' || system === 'truenas';
   const label = active === 3 ? 'Level ' + labels.skills[skill].level + '/5'
-    : system === 'desktop' || system === 'truenas' ? 'Hardware'
+    : hardware ? 'Hardware'
     : machine ? operation : 'Overview';
   phase.textContent = paused ? 'Paused' : label;
   const action = operationStation !== station ? 'Changing station' : operation;
@@ -152,7 +151,8 @@ function updateTelemetry() {
   driveCycle.textContent = ready
     ? (loadDrive ? 'Unload drive' : 'Load drive')
     : (loadDrive ? 'Loading…' : 'Unloading…');
-  hud.textContent = paused ? 'Animation paused' : machine ? action + ' · ' + texts[active] : texts[active];
+  hud.textContent = paused ? 'Animation paused' : hardware ? systemNotes[system][0]
+    : machine ? action + ' · ' + texts[active] : texts[active];
   const settled = machine && operationStation === 'projects' && operation === 'Clamped' && !paused;
   $('.dock-status').textContent =
     'Project ' + number(project) + ' of ' + String(count).padStart(2, '0') + (settled ? ' · Clamped' : '');

@@ -120,6 +120,8 @@ export function createHardware(parent, M, group, box, cyl, disposables) {
   for (const sign of [-1, 1]) {
     block(door, 556, 25, 16, M.charcoal, -279, sign * 271, 0, 3);
     block(door, 26, 518, 16, M.charcoal, -279 + sign * 265, 0, 0, 3);
+    // Both pinstripes sit on the moving frame, just inside the glazing bead.
+    block(door, 5, 514, 1, M.actuator, -279 + sign * 255, 0, 8.5);
     disc(door, 6, 40, M.gunmetal, 0, sign * 224, 0, 'y');
   }
   block(door, 31, 85, 12, M.charcoal, -524, 0, 5, 5);
@@ -135,7 +137,7 @@ export function createHardware(parent, M, group, box, cyl, disposables) {
 
   function fan(p, x, y, z, diameter, axis) {
     const hub = part(p, x, y, z);
-    if (axis === 'x') hub.rotation.y = x > 0 ? -Math.PI / 2 : Math.PI / 2;
+    if (axis === 'x') hub.rotation.y = diameter !== 135 && x > 0 ? -Math.PI / 2 : Math.PI / 2;
     if (axis === 'y') hub.rotation.x = Math.PI / 2;
     const r = diameter / 2;
     // Square frames and corner fixings on the case fans.
@@ -225,21 +227,27 @@ export function createHardware(parent, M, group, box, cyl, disposables) {
   block(pc, 381, 3, 3, M.fanLight, 0, 439, 89);
   block(pc, 398, 330, 4, M.enamel, 0, 284, -91);
   block(pc, 244, 305, 10, M.charcoal, -81, 278, -84);
-  for (const x of [-172, -66]) block(pc, 37, 22, 38, M.gunmetal, x, 390, -58);
-  for (const x of [-10, 1, 12, 23]) {
-    block(pc, 7, 134, 39, M.polymer, x, 323, -58);
-    block(pc, 5, 126, 4, M.fanLight, x, 323, -37);
+  for (const x of [-172, -66]) block(pc, 37, 22, 38, M.gunmetal, x, 412, -58);
+  const memory = part(pc, 4, 323, -58);
+  memory.name = 'Desktop memory';
+  for (const x of [0, 10, 20, 30]) {
+    const dimm = part(memory, x, 0, 0);
+    block(dimm, 7, 134, 39, M.polymer, 0, 0, 0);
+    block(dimm, 5, 126, 4, M.fanLight, 0, 0, 21);
   }
-  // Twin heatsink stacks, two 135 mm fans and the edge of the GPU.
-  for (const x of [-110, -42]) {
-    block(pc, 43, 141, 168, M.charcoal, x, 323, 5, 4);
-    for (let y = 267; y < 388; y += 11) block(pc, 39, 2, 3, M.gunmetal, x, y, 90);
-    fan(pc, x + 34, 323, 7, 135, 'x');
+  // Keep the entire dual-tower assembly, including the front fan hub,
+  // behind the first DIMM. All distances are local to the CPU socket.
+  const cooler = part(pc, -98, 323, 5);
+  cooler.name = 'Desktop CPU cooler';
+  for (const x of [-34, 34]) {
+    block(cooler, 38, 141, 168, M.charcoal, x, 0, 0, 4);
+    for (let y = -56; y < 65; y += 11) block(cooler, 35, 2, 3, M.gunmetal, x, y, 85);
+    fan(cooler, x + 31, 0, 2, 135, 'x');
   }
-  block(pc, 139, 142, 10, M.polymer, -73, 323, 94, 6);
+  block(cooler, 139, 142, 10, M.polymer, 0, 0, 89, 6);
   for (const side of [-1, 1]) {
-    block(pc, 120, 3, 2, M.fanLight, -73, 323 + side * 60, 100);
-    block(pc, 3, 119, 2, M.fanLight, -73 + side * 60, 323, 100);
+    block(cooler, 120, 3, 2, M.fanLight, 0, side * 60, 95);
+    block(cooler, 3, 119, 2, M.fanLight, side * 60, 0, 95);
   }
   block(pc, 314, 54, 131, M.gunmetal, -42, 197, -7, 4);
   block(pc, 301, 38, 6, M.charcoal, -42, 197, 60);
@@ -255,7 +263,7 @@ export function createHardware(parent, M, group, box, cyl, disposables) {
     views: {
       unraid: { pos: [23.84, 3.6, 5.9], look: [24.84, 2.45, 0.05], fov: 40 },
       truenas: { pos: [27.17, 3.01, 4.65], look: [27.27, 1.8, 0.1], fov: 35 },
-      desktop: { pos: [29.3, 2.97, 5.1], look: [29.22, 1.93, 0.1], fov: 35 },
+      desktop: { pos: [28.62, 2.97, 5.1], look: [29.22, 1.93, 0.1], fov: 35 },
     },
   };
 }

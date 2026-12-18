@@ -169,44 +169,7 @@
           <label><input class="sr-only" type="radio" name="lab-view" value="truenas">TrueNAS</label>
           <label><input class="sr-only" type="radio" name="lab-view" value="desktop">Desktop</label>
         </fieldset>
-        <div class="lab-specs" aria-live="polite">
-          <dl class="lab-units" data-system="overview">
-            <dt>NAS 01</dt>
-            <dd><strong>Unraid · 12U rack</strong>Core i3-13100 · 4 × 4 TB HDD · 2 × 1 TB NVMe</dd>
-            <dt>NAS 02</dt>
-            <dd><strong>TrueNAS SCALE · MasterBox Q500L</strong>Pentium Silver J5040 · 2 × 4 TB HDD</dd>
-            <dt>PC 01</dt>
-            <dd><strong>Desktop · Pure Base 500DX</strong>Core i9-11900K · GeForce RTX 3080 Ti</dd>
-          </dl>
-          <dl class="lab-parts" data-system="unraid">
-            <dt>Rack</dt><dd>DIGITUS Unique · 19″ · 12U · 600 mm deep<br>Black wall cabinet · glass door · 100 kg rating</dd>
-            <dt>Chassis</dt><dd>Inter-Tech 4U-4408 · 4U</dd>
-            <dt>CPU</dt><dd>Intel Core i3-13100</dd>
-            <dt>Board</dt><dd>ASUS PRIME H770-PLUS D4 · ATX</dd>
-            <dt>Memory</dt><dd>Corsair Vengeance LPX · DDR4-3200<br>32 GB (2 × 16 GB)</dd>
-            <dt>Drives</dt><dd>4 × 4 TB WD Red · 2 × 1 TB NVMe SSD</dd>
-            <dt>Cooling</dt><dd>2 × Noctua NF-A8 PWM · 80 mm</dd>
-            <dt>Power</dt><dd>LEICKE 150 W · 12 V / 12.5 A<br>picoPSU-160-XT · 160 W DC-DC</dd>
-            <dt>Smart home</dt><dd>Home Assistant Connect ZBT-2<br>tado° Thread border router · Matter</dd>
-          </dl>
-          <dl class="lab-parts" data-system="truenas">
-            <dt>Case</dt><dd>Cooler Master MasterBox Q500L</dd>
-            <dt>CPU</dt><dd>Intel Pentium Silver J5040</dd>
-            <dt>Board</dt><dd>ASRock J5040-ITX · Mini-ITX</dd>
-            <dt>Memory</dt><dd>16 GB G.Skill Ripjaws · DDR4-2400<br>SO-DIMM · CL16 · dual channel</dd>
-            <dt>Drives</dt><dd>2 × 4 TB WD Red Plus · WD40EFRX</dd>
-          </dl>
-          <dl class="lab-parts" data-system="desktop">
-            <dt>Case</dt><dd>be quiet! Pure Base 500DX · white</dd>
-            <dt>CPU</dt><dd>Intel Core i9-11900K · 8 cores · 3.5 GHz</dd>
-            <dt>GPU</dt><dd>Gigabyte GeForce RTX 3080 Ti</dd>
-            <dt>Board</dt><dd>ASRock Z590 Extreme · ATX</dd>
-            <dt>Memory</dt><dd>G.Skill Trident Z RGB · DDR4-4000</dd>
-            <dt>Drives</dt><dd>500 GB Samsung 980 PRO NVMe<br>2 TB Seagate BarraCuda HDD</dd>
-            <dt>Cooling</dt><dd>be quiet! Dark Rock Elite<br>2 × 135 mm Silent Wings PWM</dd>
-            <dt>Power</dt><dd>be quiet! Straight Power 11<br>1,000 W · modular · 80 PLUS Gold</dd>
-          </dl>
-        </div>
+        <div class="lab-specs" aria-live="polite">{{homelab}}</div>
         <div class="lab-footer">
           <small class="live-instruction" hidden>Unraid rack</small>
           <button type="button" class="tour-btn drive-cycle" hidden>Unload drive</button>

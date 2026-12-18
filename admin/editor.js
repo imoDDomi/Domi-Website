@@ -1,6 +1,12 @@
 const $ = (selector) => document.querySelector(selector);
 const form = $('form');
 const labels = { projects: 'project', career: 'milestone', skills: 'skill' };
+const labViews = [
+  { id: 'unraid', title: 'Unraid' },
+  { id: 'truenas', title: 'TrueNAS SCALE' },
+  { id: 'desktop', title: 'Desktop PC' },
+  { id: 'containers', title: 'Software containers' },
+];
 let section = 'projects',
   index = 0,
   dirty = false,
@@ -17,7 +23,7 @@ if (!response.ok) {
 }
 const { data, token, version: initial } = await response.json();
 let version = initial;
-const entries = () => data[section];
+const entries = () => section === 'homelab' ? labViews : data[section];
 const current = () => entries()[index];
 
 function changed() {
@@ -47,25 +53,126 @@ function element(tag, text) {
   return e;
 }
 function field(key, title, options = {}) {
+  const item = options.item ?? current();
   const label = element('label', title);
   const control = element(options.choices ? 'select' : options.multiline ? 'textarea' : 'input');
-  control.name = key;
+  control.name = options.name ?? key;
+  const checkbox = options.type === 'checkbox';
   if (options.choices) {
     options.choices.forEach((value) => control.append(new Option(value, value)));
   } else {
     if (!options.multiline) control.type = options.type || 'text';
     control.maxLength = options.max || 72;
   }
-  control.required = true;
-  control.value = current()[key] ?? '';
+  control.required = !checkbox && !options.optional;
+  if (checkbox) control.checked = item[key];
+  else control.value = item[key] ?? '';
   control.addEventListener('input', () => {
-    current()[key] = key === 'level' ? Number(control.value) : control.value;
-    if (key === 'title') $('#entries').children[index].textContent = control.value || 'Untitled';
+    if (checkbox) item[key] = control.checked;
+    else if (control.type === 'number') item[key] = control.value === '' ? null : control.valueAsNumber;
+    else item[key] = key === 'level' ? Number(control.value) : control.value;
+    if (key === 'title' && section !== 'homelab')
+      $('#entries').children[index].textContent = control.value || 'Untitled';
     changed();
   });
-  label.append(control);
-  form.append(label);
+  if (checkbox) label.prepend(control);
+  else label.append(control);
+  (options.parent ?? form).append(label);
   return control;
+}
+
+function labFields() {
+  const { id, title } = current();
+  const software = id === 'containers';
+  const system = data.homelab[id];
+  const rows = software ? system : system.parts;
+  const kind = software ? 'container' : 'component';
+  $('h1').textContent = software ? title : title + ' hardware';
+
+  if (software) {
+    form.append(element('p', 'One public list for the entire homelab. Replace the samples and uncheck Example. Leave out hostnames, ports and credentials.'));
+  } else {
+    const heading = element('div');
+    heading.className = 'lab-heading';
+    form.append(heading);
+    field('title', 'System heading', { item: system, parent: heading, max: 60 });
+    if (id !== 'desktop') {
+      const watts = field('watts', 'Average draw (W)', {
+        item: system, parent: heading, type: 'number', optional: true,
+      });
+      watts.min = '0';
+      watts.max = '10000';
+      watts.step = 'any';
+      watts.placeholder = 'Not measured';
+      const estimate = element('p');
+      const update = () => {
+        estimate.textContent = watts.value && watts.validity.valid
+          ? `Estimated energy use at 24/7 operation is ${(watts.valueAsNumber * 24 * 365 / 1000).toFixed(1)} kWh/year.`
+          : 'Enter the average measured at the wall or leave blank if unknown.';
+      };
+      watts.addEventListener('input', update);
+      update();
+      form.append(estimate);
+    }
+    form.append(element('p', 'Check Overview to show the first line of a specification in the summary and camera caption.'));
+  }
+
+  function refresh(position) {
+    changed();
+    render();
+    const target = form.querySelectorAll('.inventory-row')[position]?.querySelector('input') ?? $('#add-row');
+    target.focus();
+  }
+  rows.forEach((item, i) => {
+    const row = element('div');
+    row.className = 'inventory-row';
+    const name = kind + ' ' + (i + 1);
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', name);
+    const options = { item, parent: row };
+    field(software ? 'name' : 'label', software ? 'Container name' : 'Component', {
+      ...options, name: 'name-' + i, max: software ? 48 : 24,
+    });
+    field(software ? 'purpose' : 'value', software ? 'Purpose' : 'Specification', {
+      ...options, name: 'detail-' + i, max: software ? 96 : 180, multiline: !software,
+    });
+    field(software ? 'example' : 'overview', software ? 'Example' : 'Overview', {
+      ...options, name: 'flag-' + i, type: 'checkbox',
+    });
+    const actions = element('div');
+    actions.className = 'inventory-actions';
+    function action(symbol, text, disabled, callback) {
+      const button = element('button', symbol);
+      button.type = 'button';
+      button.disabled = disabled;
+      button.title = text;
+      button.setAttribute('aria-label', text);
+      button.onclick = callback;
+      actions.append(button);
+    }
+    function swap(other) {
+      [rows[i], rows[other]] = [rows[other], rows[i]];
+      refresh(other);
+    }
+    action('↑', 'Move ' + name + ' up', !i, () => swap(i - 1));
+    action('↓', 'Move ' + name + ' down', i === rows.length - 1, () => swap(i + 1));
+    action('×', 'Delete ' + name, !software && rows.length === 1, () => {
+      if (!confirm('Remove this ' + kind + ' from your draft?')) return;
+      rows.splice(i, 1);
+      refresh(Math.min(i, rows.length - 1));
+    });
+    row.append(actions);
+    form.append(row);
+  });
+  const add = element('button', '+ Add ' + kind);
+  add.id = 'add-row';
+  add.type = 'button';
+  add.disabled = rows.length >= 100;
+  add.onclick = () => {
+    rows.push(software ? { name: '', purpose: '', example: false } : { label: '', value: '', overview: false });
+    refresh(rows.length - 1);
+  };
+  form.append(add);
 }
 
 function projectFields() {
@@ -159,12 +266,14 @@ function render() {
     };
     list.append(button);
   });
+  form.replaceChildren();
+  $('#add').hidden = $('.order').hidden = section === 'homelab';
+  if (section === 'homelab') return labFields();
   $('#add').textContent = '+ Add ' + labels[section];
   $('h1').textContent = 'Edit ' + labels[section];
   $('#up').disabled = !index;
   $('#down').disabled = index === entries().length - 1;
   $('#delete').disabled = entries().length === 1;
-  form.replaceChildren();
   field('title', 'Title', { max: section === 'skills' ? 45 : 72 });
   if (section === 'career') {
     field('kind', 'Category', { choices: ['Experience', 'Education'] });

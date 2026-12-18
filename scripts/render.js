@@ -1,3 +1,5 @@
+import { systems } from './content.js';
+
 const escapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (text) => text.replace(/[&<>"']/g, (char) => escapeMap[char]);
 const number = (i) => String(i + 1).padStart(2, '0');
@@ -50,6 +52,40 @@ function skill(s) {
         </button>`;
 }
 
+function containers(items) {
+  if (!items.length) return '';
+  const examples = items.every((item) => item.example);
+  const cards = items.map(({ name, purpose, example }) =>
+    `<li><strong>${escape(name)}</strong>${example && !examples ? '<small>Example</small>' : ''}
+      <span>${escape(purpose)}</span></li>`);
+  return `<section class="lab-containers" data-system="overview" aria-labelledby="container-heading">
+    <h3 id="container-heading">Software containers${examples ? ' <small>Examples</small>' : ''}</h3>
+    <ul>${cards.join('')}</ul>
+  </section>`;
+}
+
+function hardware(lab) {
+  const tags = { unraid: 'NAS 01', truenas: 'NAS 02', desktop: 'PC 01' };
+  const units = [], details = [];
+  for (const id of systems) {
+    const { title, parts, watts } = lab[id];
+    const highlights = parts.filter((part) => part.overview).map((part) => part.value.split('\n')[0].trim());
+    const summary = highlights.join(' · ') || `${parts.length} ${parts.length === 1 ? 'component' : 'components'}`;
+    units.push(`<dt>${tags[id]}</dt><dd data-unit="${id}"><strong>${escape(title)}</strong><span>${escape(summary)}</span></dd>`);
+    const rows = parts.map(({ label, value }) =>
+      `<dt>${escape(label)}</dt><dd>${escape(value).replaceAll('\n', '<br>')}</dd>`);
+    if (id !== 'desktop') {
+      const energy = watts === null ? 'Not measured yet'
+        : `${watts} W avg · ≈ ${(watts * 24 * 365 / 1000).toFixed(1)} kWh/year (24/7)`;
+      rows.push(`<dt>Energy use</dt><dd class="lab-energy">${energy}</dd>`);
+    }
+    details.push(`<dl class="lab-parts" data-system="${id}">${rows.join('\n')}</dl>`);
+  }
+  return `<dl class="lab-units" data-system="overview">${units.join('\n')}</dl>
+    ${containers(lab.containers)}
+    ${details.join('\n')}`;
+}
+
 export function render(template, data) {
   const slots = {
     projects: data.projects.map(project).join('\n          '),
@@ -61,6 +97,7 @@ export function render(template, data) {
       .join(''),
     career: timeline(data.career),
     skills: data.skills.map(skill).join('\n        '),
+    homelab: hardware(data.homelab),
   };
   return template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
 }

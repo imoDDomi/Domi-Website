@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 export const contentFile = new URL('../content/portfolio.json', import.meta.url);
+export const homelabFile = new URL('../content/homelab.json', import.meta.url);
 export const uploadDir = new URL('../content/uploads/', import.meta.url);
 export const imagePattern = /^[a-f0-9]{64}\.webp$/;
 const artwork = ['editor', 'extension', 'chart', 'bot', 'document'];
@@ -64,6 +65,40 @@ const sections = {
   skills: (item) => ({ level: option(item.level, 'skill level', [1, 2, 3, 4, 5]) }),
 };
 
+// These keys also identify the three camera stops. The lists within them
+// are editable, while software is deliberately independent of the hosts.
+export const systems = ['unraid', 'truenas', 'desktop'];
+
+function homelab(input) {
+  const lab = {};
+  for (const id of systems) {
+    const system = input?.[id];
+    if (!Array.isArray(system?.parts) || !system.parts.length || system.parts.length > 100)
+      throw new InputError(`Keep between 1 and 100 components in ${id}.`);
+    const data = { title: field(system.title, `${id} title`, 60) };
+    if (id !== 'desktop') {
+      const { watts } = system;
+      if (watts !== null && (!Number.isFinite(watts) || watts < 0 || watts > 10000))
+        throw new InputError(`Enter an average draw between 0 and 10,000 W for ${id} or leave it blank.`);
+      data.watts = watts;
+    }
+    data.parts = system.parts.map((part, i) => ({
+      label: field(part?.label, `${id} component name at row ${i + 1}`, 24),
+      value: field(part.value, `${id} specification at row ${i + 1}`, 180),
+      overview: option(part.overview, 'overview setting', [true, false]),
+    }));
+    lab[id] = data;
+  }
+  if (!Array.isArray(input.containers) || input.containers.length > 100)
+    throw new InputError('Keep up to 100 containers in the shared list.');
+  lab.containers = input.containers.map((item, i) => ({
+    name: field(item?.name, `container name at row ${i + 1}`, 48),
+    purpose: field(item.purpose, `container purpose at row ${i + 1}`, 96),
+    example: option(item.example, 'example setting', [true, false]),
+  }));
+  return lab;
+}
+
 // Copy only fields used by the templates. Unknown fields never reach the output.
 export function validate(data) {
   const result = {};
@@ -84,9 +119,11 @@ export function validate(data) {
       }
     });
   }
+  result.homelab = homelab(data.homelab);
   return result;
 }
 
 export async function readContent() {
-  return validate(JSON.parse(await readFile(contentFile, 'utf8')));
+  const [portfolio, lab] = await Promise.all([contentFile, homelabFile].map((file) => readFile(file, 'utf8')));
+  return validate({ ...JSON.parse(portfolio), homelab: JSON.parse(lab) });
 }

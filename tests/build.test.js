@@ -66,10 +66,11 @@ test('build outputs content-hashed CSS/JS assets and rewrites HTML and ESM refer
     const lab = await readFile(join(output, manifest['assets/homelab-3d.js']), 'utf8');
     assert.ok(lab.includes('./' + manifest['assets/homelab-hardware.js'].slice('assets/'.length)));
     assert.ok(!lab.includes("'./homelab-hardware.js'"));
-    assert.match(indexHtml, /4 × 4 TB WD Red/);
-    assert.match(indexHtml, /MasterBox Q500L/);
-    assert.match(indexHtml, /Pure Base 500DX/);
-    assert.doesNotMatch(indexHtml, /amazon\.de|Example configuration|8 × 8 TB|4 × 6 TB/);
+    for (const id of ['unraid', 'truenas', 'desktop']) {
+      assert.ok(indexHtml.includes(`class="lab-parts" data-system="${id}"`));
+    }
+    assert.equal(indexHtml.match(/class="lab-energy"/g).length, 2);
+    await assert.rejects(() => stat(join(output, 'content', 'homelab.json')), { code: 'ENOENT' });
     assert.ok(!factoryJs.includes("'./render-quality.js'"));
   } finally {
     await rm(sandbox, { recursive: true, force: true });

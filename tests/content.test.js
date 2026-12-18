@@ -44,3 +44,53 @@ test('HTML content and accessible labels are escaped, including a one-project si
   assert.doesNotMatch(markup, /<test>/);
   assert.match(markup, /&quot;&lt;test&gt; &amp; \$&amp;/);
 });
+
+test('homelab summaries, energy and shared containers are generated from escaped editor fields', async () => {
+  const data = await readContent();
+  const { unraid, truenas, desktop } = data.homelab;
+  unraid.parts = [
+    { label: 'Chip <x>', value: 'CPU & memory\nsecond line', overview: true },
+    { label: 'Board', value: 'Details only', overview: false },
+  ];
+  unraid.title = 'Rack <test>';
+  unraid.watts = 20;
+  truenas.watts = 0;
+  desktop.watts = 30;
+  desktop.containers = [{ name: 'Host-specific' }];
+  data.homelab.containers = [
+    { name: 'Sample', purpose: 'Backup', example: true },
+    { name: 'Real <item>', purpose: 'A & B', example: false, host: 'local-address' },
+  ];
+  const markup = () => render('{{homelab}}', validate(data));
+  const html = markup();
+  assert.match(html, /Rack &lt;test&gt;<\/strong><span>CPU &amp; memory<\/span>/);
+  assert.match(html, /Chip &lt;x&gt;<\/dt><dd>CPU &amp; memory<br>second line/);
+  assert.match(html, /20 W avg · ≈ 175\.2 kWh\/year/);
+  assert.match(html, /0 W avg · ≈ 0\.0 kWh\/year/);
+  assert.equal(html.match(/Energy use/g).length, 2);
+  assert.equal(html.match(/Software containers/g).length, 1);
+  assert.match(html, /Sample<\/strong><small>Example<\/small>/);
+  assert.match(html, /Real &lt;item&gt;/);
+  assert.match(html, /A &amp; B/);
+  assert.doesNotMatch(html, /Host-specific|local-address|<item>|<test>/);
+  data.homelab.containers = [];
+  truenas.watts = null;
+  assert.doesNotMatch(markup(), /Software containers/);
+  assert.match(markup(), /Not measured yet/);
+});
+
+test('invalid homelab drafts fail before building', async () => {
+  const data = await readContent();
+  for (const watts of [-1, '12 W', NaN, Infinity, 10001]) {
+    data.homelab.unraid.watts = watts;
+    assert.throws(() => validate(data), InputError);
+  }
+  data.homelab.unraid.watts = null;
+  data.homelab.containers = [{ name: 'Demo', purpose: 'test', example: 'false' }];
+  assert.throws(() => validate(data), InputError);
+  data.homelab.containers = [];
+  for (const parts of [[], [null], [{ label: 'CPU', value: ' ', overview: true }]]) {
+    data.homelab.desktop.parts = parts;
+    assert.throws(() => validate(data), InputError);
+  }
+});

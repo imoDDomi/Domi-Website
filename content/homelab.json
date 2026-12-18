@@ -1,0 +1,151 @@
+{
+  "unraid": {
+    "title": "Unraid · 12U rack",
+    "watts": 20,
+    "parts": [
+      {
+        "label": "Rack",
+        "value": "DIGITUS Unique · 19″ · 12U · 600 mm deep\nBlack wall cabinet · glass door · 100 kg rating",
+        "overview": false
+      },
+      {
+        "label": "Chassis",
+        "value": "Inter-Tech 4U-4408 · 4U",
+        "overview": false
+      },
+      {
+        "label": "CPU",
+        "value": "Intel Core i3-13100",
+        "overview": true
+      },
+      {
+        "label": "Board",
+        "value": "ASUS PRIME H770-PLUS D4 · ATX",
+        "overview": false
+      },
+      {
+        "label": "Memory",
+        "value": "Corsair Vengeance LPX · DDR4-3200\n32 GB (2 × 16 GB)",
+        "overview": false
+      },
+      {
+        "label": "Drives",
+        "value": "4 × 4 TB WD Red · 2 × 1 TB NVMe SSD",
+        "overview": true
+      },
+      {
+        "label": "Cooling",
+        "value": "2 × Noctua NF-A8 PWM · 80 mm",
+        "overview": false
+      },
+      {
+        "label": "PSU",
+        "value": "LEICKE 150 W · 12 V / 12.5 A\npicoPSU-160-XT · 160 W DC-DC",
+        "overview": false
+      },
+      {
+        "label": "Smart home",
+        "value": "Home Assistant Connect ZBT-2\ntado° Thread border router · Matter",
+        "overview": false
+      }
+    ]
+  },
+  "truenas": {
+    "title": "TrueNAS SCALE · MasterBox Q500L",
+    "watts": 20,
+    "parts": [
+      {
+        "label": "Case",
+        "value": "Cooler Master MasterBox Q500L",
+        "overview": false
+      },
+      {
+        "label": "CPU",
+        "value": "Intel Pentium Silver J5040",
+        "overview": true
+      },
+      {
+        "label": "Board",
+        "value": "ASRock J5040-ITX · Mini-ITX",
+        "overview": false
+      },
+      {
+        "label": "Memory",
+        "value": "16 GB G.Skill Ripjaws · DDR4-2400\nSO-DIMM · CL16 · dual channel",
+        "overview": false
+      },
+      {
+        "label": "Drives",
+        "value": "2 × 4 TB WD Red Plus\nWD40EFRX",
+        "overview": true
+      }
+    ]
+  },
+  "desktop": {
+    "title": "Desktop · Pure Base 500DX",
+    "parts": [
+      {
+        "label": "Case",
+        "value": "be quiet! Pure Base 500DX · white",
+        "overview": false
+      },
+      {
+        "label": "CPU",
+        "value": "Intel Core i9-11900K\n8 cores · 3.5 GHz",
+        "overview": true
+      },
+      {
+        "label": "GPU",
+        "value": "Gigabyte GeForce RTX 3080 Ti",
+        "overview": true
+      },
+      {
+        "label": "Board",
+        "value": "ASRock Z590 Extreme · ATX",
+        "overview": false
+      },
+      {
+        "label": "Memory",
+        "value": "G.Skill Trident Z RGB · DDR4-4000\n32 GB (4 × 8 GB)",
+        "overview": false
+      },
+      {
+        "label": "Drives",
+        "value": "500 GB Samsung 980 PRO NVMe\n2 TB Seagate BarraCuda HDD",
+        "overview": false
+      },
+      {
+        "label": "Cooling",
+        "value": "be quiet! Dark Rock Elite\n2 × 135 mm Silent Wings PWM",
+        "overview": false
+      },
+      {
+        "label": "PSU",
+        "value": "be quiet! Straight Power 11\n1,000 W · modular · 80 PLUS Gold",
+        "overview": false
+      }
+    ]
+  },
+  "containers": [
+    {
+      "name": "Home Assistant",
+      "purpose": "Home automation",
+      "example": true
+    },
+    {
+      "name": "Jellyfin",
+      "purpose": "Media library",
+      "example": true
+    },
+    {
+      "name": "Paperless-ngx",
+      "purpose": "Document archive",
+      "example": true
+    },
+    {
+      "name": "Uptime Kuma",
+      "purpose": "Uptime monitoring",
+      "example": true
+    }
+  ]
+}

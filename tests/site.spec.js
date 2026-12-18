@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
@@ -248,6 +248,8 @@ test('public server excludes editor and data, local editor rejects foreign reque
     '/api/content',
     '/scripts/admin.js',
     '/content/portfolio.json',
+    '/content/homelab.json',
+    '/homelab.json',
     '/.git/config',
     '/package.json',
   ]) {
@@ -342,6 +344,87 @@ test('editor persists CV, levels, project, upload and removal in an isolated bui
   expect((await request.get(url.href)).status()).toBe(404);
 });
 
+test('homelab editor saves components, measured draw and one shared container list', async ({ page, request }) => {
+  const endpoint = local + '/api/content';
+  const state = async () => (await request.get(endpoint)).json();
+  const initial = await state();
+  const submit = (data, version) => request.post(endpoint, {
+    headers: { origin: local, 'x-editor-token': initial.token, 'if-match': version }, data,
+  });
+  const original = await readFile(join(sandbox, 'content/portfolio.json'), 'utf8');
+  const draft = structuredClone(initial.data);
+  draft.homelab.containers = [{ name: 'Sample', purpose: 'Storage', example: true }];
+  draft.homelab.unraid.parts = [{ label: 'CPU', value: 'Processor', overview: true }];
+  try {
+    expect((await submit(draft, initial.version)).ok()).toBe(true);
+    const before = await state();
+    const edit = async () => {
+      await page.goto(local);
+      await page.locator('[data-section=homelab]').click();
+    };
+    const choose = (name) => page.locator('#entries').getByRole('button', { name }).click();
+    const save = async () => {
+      await page.locator('#save').click();
+      await expect(page.locator('#message')).toContainText('Saved locally');
+    };
+    await edit();
+    await expect(page.locator('#entries button')).toHaveCount(4);
+    await expect(page.locator('#add')).toBeHidden();
+    await expect(page.locator('.order')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Delete component 1' })).toBeDisabled();
+    await audit(page);
+    await page.getByLabel('System heading').fill('Rack & NAS');
+    await page.getByLabel('Average draw (W)').fill('27.5');
+    await expect(page.locator('form')).toContainText('240.9 kWh/year');
+    await page.getByRole('button', { name: '+ Add component' }).click();
+    const last = page.locator('.inventory-row').last();
+    await last.getByLabel('Component', { exact: true }).fill('GPU');
+    await last.getByLabel('Specification').fill('Card <test>\nSecond line');
+    await last.getByLabel('Overview').check();
+    await page.getByRole('button', { name: 'Move component 2 up' }).click();
+    await choose('TrueNAS SCALE');
+    await page.getByLabel('Average draw (W)').fill('');
+    await choose('Desktop PC');
+    await expect(page.getByLabel('Average draw (W)')).toHaveCount(0);
+    await choose('Software containers');
+    await audit(page);
+    await page.getByRole('button', { name: '+ Add container' }).click();
+    await last.getByLabel('Container name').fill('My app');
+    await last.getByLabel('Purpose').fill('Monitoring');
+    await page.getByRole('button', { name: 'Move container 2 up' }).click();
+    await save();
+    expect((await submit(before.data, before.version)).status()).toBe(409);
+    expect(await readFile(join(sandbox, 'content/portfolio.json'), 'utf8')).toBe(original);
+    await edit();
+    await expect(page.getByLabel('Component', { exact: true }).first()).toHaveValue('GPU');
+    await expect(page.getByLabel('Average draw (W)')).toHaveValue('27.5');
+    await page.route('**/assets/factory-3d*.js', (route) => route.abort());
+    await page.goto(local + '/preview/#homelab');
+    await expect(page.locator('.lab-units strong').first()).toHaveText('Rack & NAS');
+    await expect(page.locator('.lab-units span').first()).toHaveText('Card <test> · Processor');
+    await expect(page.locator('.lab-containers')).toHaveCount(1);
+    await expect(page.locator('.lab-containers li').first()).toContainText('My app');
+    await expect(page.locator('.lab-containers li small')).toHaveText('Example');
+    await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
+    await expect(page.locator('.lab-containers')).toBeHidden();
+    await expect(page.locator('.lab-energy:visible')).toContainText('240.9 kWh/year');
+    await page.locator('.lab-views label').filter({ hasText: 'TrueNAS' }).click();
+    await expect(page.locator('.lab-energy:visible')).toHaveText('Not measured yet');
+    await edit();
+    page.on('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Delete component 1' }).click();
+    await choose('Software containers');
+    await page.getByLabel('Example').last().uncheck();
+    await page.getByRole('button', { name: 'Delete container 1' }).click();
+    await save();
+    const { data } = await state();
+    expect(data.homelab.containers).toEqual([{ name: 'Sample', purpose: 'Storage', example: false }]);
+    expect(data.homelab.unraid.parts).toEqual(draft.homelab.unraid.parts);
+  } finally {
+    expect((await submit(initial.data, (await state()).version)).ok()).toBe(true);
+  }
+});
+
 test('missing 3D module leaves navigation, skill ratings and the still usable', async ({ page }) => {
   await page.route('**/factory-3d*.js', (route) => route.abort());
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -415,7 +498,7 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
   expect(career.position[0]).toBeGreaterThan(project.position[0]);
   await visit('skills');
   // Exercise an actual transfer even if the first two selected ratings match.
-  const { skills } = await readContent();
+  const { skills, homelab } = await readContent();
   const index = skills.findIndex(({ level }) => level !== skills[0].level);
   expect(index).toBeGreaterThan(0);
   await page.locator('.skill').nth(index).focus();
@@ -425,15 +508,16 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
   expect(gauge.position[0]).toBeGreaterThan(career.position[0]);
   await visit('homelab');
   await expect(page.locator('.lab-units dd:visible')).toHaveCount(3);
+  await expect(page.locator('.lab-footer')).toBeVisible();
   await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
-  for (const [view, hardware, x] of [
-    ['unraid', '4U-4408', 24],
-    ['truenas', 'J5040-ITX', 27],
-    ['desktop', 'RTX 3080 Ti', 29],
-  ]) {
+  for (const [view, x] of [['unraid', 24], ['truenas', 27], ['desktop', 29]]) {
     const table = page.locator('.lab-specs dl:visible');
     await expect(table).toHaveAttribute('data-system', view);
-    await expect(table).toContainText(hardware);
+    await expect(table).toContainText(homelab[view].parts[0].value.split('\n')[0]);
+    await expect(page.locator('.lab-footer')).toBeVisible({ visible: view === 'unraid' });
+    await expect(page.locator('.drive-cycle')).toBeVisible({ visible: view === 'unraid' });
+    await expect(page.locator('.lab-energy:visible')).toHaveCount(view === 'desktop' ? 0 : 1);
+    await expect(page.locator('.lab-containers')).toBeHidden();
     await page.waitForFunction(([view, x]) => {
       const s = window.samples.at(-1);
       return s.system === view && Math.abs(s.position[0] - x) < 1 && s.position[2] < 9;
@@ -441,6 +525,7 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
     await page.keyboard.press('ArrowRight');
   }
   await expect(page.locator('.lab-units')).toBeVisible();
+  await expect(page.locator('.lab-footer')).toBeVisible();
   const lab = await settle('Installed', 4);
   expect(lab.position[0]).toBeGreaterThan(gauge.position[0]);
   await expect(page.locator('.drive-cycle')).toBeEnabled();

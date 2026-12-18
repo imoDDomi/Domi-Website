@@ -4,9 +4,9 @@ Run `npm run dev` after installing the dependencies, then [visit the homelab](ht
 
 ![The six-axis robot, black server rack, compact NAS and white desktop](../../media/homelab.webp)
 
-Choose **Unraid**, **TrueNAS** or **Desktop** to move the camera closer and read the parts list. **Overview** frames the whole station. The [hardware lists](../../content/index.html) remain available without WebGL. These are private hobby builds. The page uses no live system data or network addresses.
+Choose **Unraid**, **TrueNAS** or **Desktop** to move the camera closer and read the parts list. **Overview** frames the whole station and shows the shared container list. Examples are labelled. The [local editor](../../docs/DEPLOYMENT.md#local-workflow) manages [components, NAS power and containers](../../content/homelab.json). These lists remain available without WebGL. The page makes no connections to the systems.
 
-The gantry sets down the carrier and retracts. The glass door opens while the six-axis robot is parked. The robot lifts the fourth drive, turns with the sled level and inserts it straight into the 4U chassis. The door closes once the arm parks. **Unload drive** reverses the sequence. **Load drive** repeats it.
+The gantry sets down the carrier and retracts. The glass door opens while the six-axis robot is parked. The robot lifts the fourth drive, turns with the sled level and inserts it straight into the 4U chassis. The door closes once the arm parks. In **Overview** and **Unraid**, use **Unload drive** to reverse the sequence and **Load drive** to repeat it.
 
 The [original Three.js models](../../assets/homelab-hardware.js) share a display scale of four scene units per metre. Approximate dimensions are given in millimetres. Internal layouts and accessories are illustrative. Product names identify the equipment.
 
