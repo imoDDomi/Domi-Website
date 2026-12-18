@@ -9,8 +9,8 @@ export const beds = {
   skills: 16.25,
   tray: 19.8,
   handoff: 21.55,
-  rack: 24.5,
-  homelab: 23.65,
+  rack: 24.7,
+  homelab: 24.5,
 };
 export const travel = 4.69;
 export const pitch = 1.46;
@@ -29,6 +29,7 @@ export const limits = {
   armY: [2.5, 9],
   armZ: [3.1, 9],
   armClock: [Math.PI, 4 * Math.PI],
+  rackDoor: [2.4, 8],
   fingers: [0.35, 3],
 };
 // Peak derivatives of the normalised quintic are 1.875 and 10 / sqrt(3).
@@ -49,11 +50,11 @@ function carrier(x, kind, index) {
 // A1–A3 position the wrist centre above and in front of the drive. The
 // flange points down and 30 degrees towards the rack to clear its front.
 export const robot = {
-  x: 23, y: 2.24, z: 0.66, upper: 1.44, lower: 1.53,
-  rise: 0.4, reach: 0.905, flangeAngle: 2 * Math.PI / 3,
+  x: 23, y: 2.24, z: 1.02, upper: 1.44, lower: 1.53,
+  rise: 0.4, reach: 1, flangeAngle: 2 * Math.PI / 3,
 };
 const pickup = { armX: beds.handoff, armY: 1.25, armZ: 0.45 };
-const bay = { armX: beds.rack, armY: 2.08, armZ: 0.12 };
+export const bay = { armX: beds.rack, armY: 2.15, armZ: 0.12 };
 const rest = { armX: 21.98, armY: 1.91, armZ: 1.25, armClock: -Math.PI / 4 };
 const clearance = 1.65;
 const sinFlange = Math.sin(robot.flangeAngle), cosFlange = Math.cos(robot.flangeAngle);
@@ -110,6 +111,7 @@ export function createMotion(projectCount, careerCount, firstLevel) {
     gauge,
     tray,
     ...rest,
+    rackDoor: 0,
     fingers: 0,
     installed: false,
     held: null,
@@ -227,6 +229,8 @@ export function createMotion(projectCount, careerCount, firstLevel) {
     const outside = { ...lifted, armZ: clearance };
     const aligned = { ...bay, armZ: clearance };
     const start = load ? pickup : bay;
+    // Swing the glass door clear with the robot parked outside its sweep.
+    yield* drive('Opening rack', { rackDoor: Math.PI / 2 });
     // Rotate the empty gripper out of its parked angle before closing in.
     yield* drive('Approaching', { ...start, armZ: clearance, armClock: 0 });
     yield* drive('Aligning', start);
@@ -246,6 +250,7 @@ export function createMotion(projectCount, careerCount, firstLevel) {
     yield* drive('Releasing drive', { fingers: 0 });
     yield* drive('Withdrawing', { armZ: clearance });
     yield* drive('Parking', rest);
+    yield* drive('Closing rack', { rackDoor: 0 });
   }
 
   function* homelab() {

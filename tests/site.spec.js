@@ -122,6 +122,11 @@ test('no JavaScript still exposes all content and contact links', async ({ brows
   await page.goto(base);
   await expect(page.locator('.project:visible')).toHaveCount(5);
   await expect(page.locator('.skill:visible')).toHaveCount(12);
+  for (const name of ['unraid', 'truenas', 'desktop', 'overview']) {
+    await page.locator('.lab-views label:has(input[value="' + name + '"])').click();
+    await expect(page.locator('.lab-specs dl:visible')).toHaveAttribute('data-system', name);
+  }
+  await expect(page.locator('.lab-footer')).toBeHidden();
   await expect(page.locator('nav')).toBeVisible();
   await expect(page.locator('a[href^="mailto:"]')).toBeVisible();
   await expect(page.locator('.model img')).toBeVisible();
@@ -419,11 +424,23 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
   expect(gauge.gauge).toBeCloseTo(slotX(skills[index].level));
   expect(gauge.position[0]).toBeGreaterThan(career.position[0]);
   await visit('homelab');
-  await page.locator('.lab-views label').filter({ hasText: 'Software' }).click();
-  await expect(page.locator('.lab-units span:visible')).toHaveCount(3);
-  await expect(page.locator('.lab-units span:visible').nth(1)).toContainText('snapshots');
-  await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.lab-units span:visible').first()).toContainText('home network');
+  await expect(page.locator('.lab-units dd:visible')).toHaveCount(3);
+  await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
+  for (const [view, hardware, x] of [
+    ['unraid', '4U-4408', 24],
+    ['truenas', 'J5040-ITX', 27],
+    ['desktop', 'RTX 3080 Ti', 29],
+  ]) {
+    const table = page.locator('.lab-specs dl:visible');
+    await expect(table).toHaveAttribute('data-system', view);
+    await expect(table).toContainText(hardware);
+    await page.waitForFunction(([view, x]) => {
+      const s = window.samples.at(-1);
+      return s.system === view && Math.abs(s.position[0] - x) < 1 && s.position[2] < 9;
+    }, [view, x]);
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(page.locator('.lab-units')).toBeVisible();
   const lab = await settle('Installed', 4);
   expect(lab.position[0]).toBeGreaterThan(gauge.position[0]);
   await expect(page.locator('.drive-cycle')).toBeEnabled();
@@ -442,7 +459,7 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
   }));
   expect(stats.collisions).toEqual([]);
   expect(stats.phases).toEqual(
-    expect.arrayContaining(['Opening CNC', 'Unloading', 'Transfer', 'Indexing', 'Measuring', 'Inserting']),
+    expect.arrayContaining(['Opening CNC', 'Unloading', 'Transfer', 'Indexing', 'Measuring', 'Opening rack', 'Inserting', 'Closing rack']),
   );
   expect(stats.carried).toEqual(expect.arrayContaining(['project', 'career', 'skill', 'tray']));
   expect(stats.between).toEqual([true, true, true, true, true]);

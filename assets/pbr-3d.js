@@ -267,7 +267,7 @@ function createEpoxyFloorTextures(isLight, economy) {
   const toV = (z) => ((z + 18) / 36) * h;
 
   const zoneX1 = toU(-18.2);
-  const zoneX2 = toU(29.6);
+  const zoneX2 = toU(31.1);
   const zoneZ1 = toV(-3.4);
   const zoneZ2 = toV(2.85);
 
@@ -610,6 +610,9 @@ export function createMaterialLibrary(isLight = false, economy = false) {
       roughness: 0.34,
     }),
     fanLight: new THREE.MeshBasicMaterial({ color: 0x7dffbd, toneMapped: false }),
+    enamel: new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.39, metalness: 0.16 }),
+    charcoal: new THREE.MeshStandardMaterial({ color: 0x24272e, roughness: 0.56, metalness: 0.26 }),
+    gunmetal: new THREE.MeshStandardMaterial({ color: 0x5c636e, roughness: 0.4, metalness: 0.52 }),
     robotBody: new THREE.MeshPhysicalMaterial({
       color: isLight ? 0xc0cfdc : 0x4c5951,
       metalness: 0.62,
@@ -862,6 +865,9 @@ export function lightweightMaterials(library, light) {
     robotBody: [0x697b71, 0.26],
     actuator: [0xff7319, 0.28],
     fanLight: [0x7dffbd, -1],
+    enamel: [0xfafcff, 0.35],
+    charcoal: [0x272932, 0.15],
+    gunmetal: [0x626b79, 0.25],
     steelDark: [0x2a3730, 0.14],
     polymer: [0x151b18, 0.04],
     granite: [0x212d27, 0.13],

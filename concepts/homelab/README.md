@@ -2,10 +2,16 @@
 
 Run `npm run dev` after installing the dependencies, then [visit the homelab](http://127.0.0.1:4173/#homelab) or scroll past Skills. The station shares the portfolio's Three.js scene, camera, motion controller and guided tour. Contact is now station 06.
 
-![The robot, server rack, mid-tower NAS and full-tower PC](../../media/homelab.webp)
+![The six-axis robot, black server rack, compact NAS and white desktop](../../media/homelab.webp)
 
-The gantry sets a carrier on a locating bed and retracts. A six-axis robot rotates its gripper 45° out of the parked position, grips the drive and pulls it straight out. The three wrist axes work together to keep the drive level as the arm swings over to the rack. **Unload drive** reverses the sequence. **Load drive** runs it again.
+Choose **Unraid**, **TrueNAS** or **Desktop** to move the camera closer and read the parts list. **Overview** frames the whole station. The [hardware lists](../../content/index.html) remain available without WebGL. These are private hobby builds. The page uses no live system data or network addresses.
 
-The rack runs Unraid and the mid-tower runs TrueNAS SCALE. The desktop uses a full-tower case. These are private hobby projects. The specifications and example uses in [the page template](../../content/index.html) are illustrative. No live system data or network addresses are used.
+The gantry sets down the carrier and retracts. The glass door opens while the six-axis robot is parked. The robot lifts the fourth drive, turns with the sled level and inserts it straight into the 4U chassis. The door closes once the arm parks. **Unload drive** reverses the sequence. **Load drive** repeats it.
 
-All models are original geometry. Product names identify installed software only.
+The [original Three.js models](../../assets/homelab-hardware.js) share a display scale of four scene units per metre. Approximate dimensions are given in millimetres. Internal layouts and accessories are illustrative. Product names identify the equipment.
+
+| System | Enclosure | Width × height × depth |
+| --- | --- | --- |
+| Unraid | DIGITUS Unique 12U with Inter-Tech 4U-4408 | 600 × 635 × 600 |
+| TrueNAS SCALE | Cooler Master MasterBox Q500L | 230 × 381 × 386 |
+| Desktop | be quiet! Pure Base 500DX | 232 × 463 × 450 |

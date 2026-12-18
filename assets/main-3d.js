@@ -21,6 +21,12 @@ const projects = all('.project');
 const milestones = all('.milestone');
 const skills = all('.skill');
 const driveCycle = $('.drive-cycle');
+const systems = all('.lab-views input');
+const systemNotes = {
+  unraid: ['Unraid · Rack', 'A 4U storage chassis sits inside a 12U cabinet. The glass door opens before the robot reaches in.'],
+  truenas: ['TrueNAS SCALE · Q500L', 'A Mini-ITX board and two 4 TB drives fit inside this compact case.'],
+  desktop: ['Desktop · 500DX', 'A glass side panel reveals the twin-tower air cooler and the graphics card.'],
+};
 let loadDrive = true;
 const tabs = all('.tabs button');
 const dock = $('.projects-dock');
@@ -135,8 +141,10 @@ function updateTelemetry() {
     'Full production line',
   ];
   const station = sections[active].id;
-  const label =
-    active === 3 ? 'Level ' + labels.skills[skill].level + '/5' : machine ? operation : 'Overview';
+  const system = selectedSystem();
+  const label = active === 3 ? 'Level ' + labels.skills[skill].level + '/5'
+    : system === 'desktop' || system === 'truenas' ? 'Hardware'
+    : machine ? operation : 'Overview';
   phase.textContent = paused ? 'Paused' : label;
   const action = operationStation !== station ? 'Changing station' : operation;
   const ready = operationStation === 'homelab' && operation === (loadDrive ? 'Installed' : 'Unloaded');
@@ -151,19 +159,24 @@ function updateTelemetry() {
   dock.classList.toggle('is-exchanging', !!machine && active === 1 && !paused && !settled);
 }
 
+function selectedSystem() {
+  return active === 4 ? systems.find((input) => input.checked).value : 'overview';
+}
 function updateScene(force = false) {
-  const key = [active, project, skill, milestone, paused, loadDrive].join('/');
+  const system = selectedSystem();
+  const key = [active, project, skill, milestone, paused, loadDrive, system].join('/');
   if (!force && previousScene === key) return;
   previousScene = key;
   const station = sections[active].id;
   const item = labels.skills[skill];
   root.dataset.station = station;
   explainer.classList.toggle('is-left', active === 1);
-  reading.textContent = active === 3 ? item.title : names[active];
+  const note = systemNotes[system];
+  reading.textContent = active === 3 ? item.title : note?.[0] ?? names[active];
   $('.explainer-desc').textContent =
-    active === 3 ? skills[skill].querySelector('.description').textContent : descriptions[active];
+    active === 3 ? skills[skill].querySelector('.description').textContent : note?.[1] ?? descriptions[active];
   explainer.hidden = !machine && active !== 3;
-  machine?.select({ station, project, milestone, skill, level: item.level, loadDrive });
+  machine?.select({ station, project, milestone, skill, level: item.level, loadDrive, system });
   updateTelemetry();
 }
 function togglePause(value) {
@@ -247,7 +260,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 // A card can already be in reach during a camera transition. A tap brings
 // its machine fully into view, without scrolling a long list back to the top.
 function focusStation(index) {
-  if (!machine || !mobile.matches || run) return;
+  if (!machine || (!mobile.matches && index !== 4) || run) return;
   const { top, span } = layout[index];
   const y = Math.max(top, Math.min(scrollY, top + span));
   if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: 'smooth' });
@@ -279,6 +292,10 @@ function chooseProject(index, manual = false) {
   }
   if (active >= 0) updateScene();
 }
+function showLabOverview() {
+  systems[0].checked = true;
+  measureScroll();
+}
 $('.lab-views').addEventListener('change', () => {
   stopTour();
   measureScroll();
@@ -287,6 +304,7 @@ $('.lab-views').addEventListener('change', () => {
 driveCycle.addEventListener('click', () => {
   stopTour();
   loadDrive = !loadDrive;
+  showLabOverview();
   focusStation(4);
   updateScene();
 });
@@ -515,6 +533,7 @@ function startTour() {
     [
       () => {
         loadDrive = true;
+        showLabOverview();
         go(4);
         updateScene();
       },
@@ -529,8 +548,10 @@ function startTour() {
     action();
     if (!run) return;
     const start = performance.now();
+    // The rack cycle includes the gantry handoff and two door movements.
+    const timeout = wait === 'Installed' ? 28000 : 18000;
     function check() {
-      if (wait && operation !== wait && performance.now() - start < 18000) tourTimer = setTimeout(check, 200);
+      if (wait && operation !== wait && performance.now() - start < timeout) tourTimer = setTimeout(check, 200);
       else tourTimer = setTimeout(step, wait ? 1250 : 0);
     }
     tourTimer = setTimeout(check, time);

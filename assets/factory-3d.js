@@ -21,7 +21,7 @@ const shots = [
   { pos: [5.3, 4.15, 11.6], look: [1.0, 1.86, 0.1], fov: 45, shift: 0.165 },
   { pos: [8.6, 3.95, 11.15], look: [10.2, 1.79, 0.22], fov: 46, shift: -0.212 },
   { pos: [15.15, 3.92, 11.65], look: [16.25, 1.8, 0.3], fov: 44, shift: -0.215 },
-  { pos: [22.25, 4.52, 12.75], look: [23.9, 2.12, 0.25], fov: 43, shift: -0.16 },
+  { pos: [23.7, 4.83, 13.35], look: [24.7, 2.11, 0.25], fov: 44, shift: -0.18 },
   { pos: [37.6, 8.5, 12], look: [20.4, 2, -0.3], fov: 43, shift: -0.16 },
 ];
 const compactShots = [
@@ -29,7 +29,7 @@ const compactShots = [
   { pos: [5.6, 4.3, 11.1], look: [1.1, 2.15, 0], fov: 45, shift: 0 },
   { pos: [7.6, 3.8, 10.1], look: [10.2, 2, 0.3], fov: 48, shift: 0 },
   { pos: [14.68, 3.68, 10.1], look: [16.25, 2.02, 0.35], fov: 48, shift: 0 },
-  { pos: [22.35, 4.35, 10.6], look: [23.85, 2.24, 0.23], fov: 49, shift: 0 },
+  { pos: [23.7, 4.74, 11.6], look: [24.7, 2.24, 0.23], fov: 49, shift: 0 },
   { pos: [36, 8.5, 13], look: [19, 2, -0.3], fov: 43, shift: 0 },
 ];
 export function createFactory3DScene(
@@ -1054,7 +1054,8 @@ export function createFactory3DScene(
     targetProgress = 0,
     pointerX = 0,
     pointerY = 0;
-  let shift = 0;
+  let shift = 0, topInset = 0, verticalShift = 0;
+  let system = 'overview';
   const look = new THREE.Vector3(),
     targetLook = new THREE.Vector3(),
     targetEye = new THREE.Vector3();
@@ -1088,16 +1089,26 @@ export function createFactory3DScene(
     targetEye.x += 1.24 * swing;
     targetEye.z -= 0.25 * swing;
     targetLook.x += 0.22 * swing;
-    const desiredFov = a.fov + (b.fov - a.fov) * t;
+    let desiredFov = a.fov + (b.fov - a.fov) * t;
+    const detail = lab.views[system];
+    const inset = detail && compact ? topInset * labWeight : 0;
+    if (detail && labWeight > 0) {
+      targetEye.lerp(temp.fromArray(detail.pos), labWeight);
+      targetLook.lerp(temp.fromArray(detail.look), labWeight);
+      desiredFov += (detail.fov - desiredFov) * labWeight;
+    }
     const introWeight = 1 - smooth(Math.min(progress, 1));
     const introOffset = compact ? 0 : THREE.MathUtils.clamp((1.98 - camera.aspect) * 0.24, 0, 0.052);
     const desiredShift = a.shift + (b.shift - a.shift) * t - introOffset * introWeight;
-    const scale = compact
+    let scale = compact
       ? Math.max(1, (1.22 + 0.31 * introWeight + 0.12 * labWeight) / camera.aspect)
       : Math.max(1, (1.58 + 0.25 * introWeight + 0.11 * labWeight) / camera.aspect);
+    // On portrait phones the sticky header covers the top of the canvas.
+    // Centre close-ups in its visible area, including the two rack radios.
+    if (inset) scale *= height / (height - inset * 0.8);
     targetEye.sub(targetLook).multiplyScalar(scale).add(targetLook);
     if (!compact) {
-      targetEye.x += pointerX * 0.32;
+      targetEye.x += pointerX * (detail ? 0.15 : 0.32);
       targetEye.y += pointerY * 0.15;
       targetLook.x += pointerX * 0.1;
     }
@@ -1107,7 +1118,8 @@ export function createFactory3DScene(
     camera.lookAt(look);
     camera.fov += (desiredFov - camera.fov) * ease;
     shift += (desiredShift - shift) * ease;
-    camera.setViewOffset(width, height, width * shift, 0, width, height);
+    verticalShift += (-inset / 2 - verticalShift) * ease;
+    camera.setViewOffset(width, height, width * shift, verticalShift, width, height);
 
     return (
       Math.abs(targetProgress - progress) < 1e-5 &&
@@ -1168,6 +1180,8 @@ export function createFactory3DScene(
     if (w === width && h === height && density === lastDensity) return;
     width = w;
     height = h;
+    const line = canvasEl.closest('.line-view');
+    topInset = line ? Math.max(0, -parseFloat(getComputedStyle(line).top) || 0) : 0;
     lastDensity = density;
     ratios = pixelRatios(width, height, density, msaa, maxSize);
     invalidate();
@@ -1399,6 +1413,7 @@ export function createFactory3DScene(
         idle = false;
         if (!raf) resume();
       } else if (idle || backdrop) invalidate();
+      system = request.station === 'homelab' ? request.system ?? 'overview' : 'overview';
       controller.select(request);
     },
     setProgress(value) {
@@ -1445,6 +1460,7 @@ export function createFactory3DScene(
         skill: gantry.gauge.index,
         selected: gantry.held?.index,
         station: gantry.station,
+        system,
         progress,
         x: gantry.x,
         y: gantry.y,

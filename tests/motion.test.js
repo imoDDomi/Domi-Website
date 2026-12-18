@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../assets/vendor/three.module.min.js';
 import { createHomelab } from '../assets/homelab-3d.js';
+import { enclosures } from '../assets/homelab-hardware.js';
 import {
-  armAngles, beds, createMotion, drivePosition, limits, pitch, robot, slotX, smooth, travel,
+  armAngles, bay, beds, createMotion, drivePosition, limits, pitch, robot, slotX, smooth, travel,
 } from '../assets/motion.js';
 
 const close = (x, y) => Math.abs(x - y) < 1e-8;
@@ -125,6 +126,79 @@ test('all stations keep a rigid grip, bounded speeds and clearance during abrupt
     assert.ok(phases.has(phase), phase);
 });
 
+test('all three cabinets share a scale and the 4U opening matches the drive path', () => {
+  const scene = new THREE.Scene();
+  const box = (parent, w, h, d, material, x, y, z) => {
+    const shape = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
+    shape.position.set(x, y, z);
+    parent.add(shape);
+    return shape;
+  };
+  const cyl = (parent, top, bottom, h, material, x, y, z, axis = 'y', segments = 16) => {
+    const shape = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, segments));
+    shape.position.set(x, y, z);
+    if (axis === 'x') shape.rotation.z = Math.PI / 2;
+    if (axis === 'z') shape.rotation.x = Math.PI / 2;
+    parent.add(shape);
+    return shape;
+  };
+  const lab = createHomelab(scene, {}, box, cyl, []);
+  const m = createMotion(1, 1, 4);
+  lab.update(m.state);
+  scene.updateMatrixWorld();
+  const bounds = Object.keys(enclosures).map((name) => {
+    const unit = scene.getObjectByName(name);
+    const size = new THREE.Box3().setFromObject(unit);
+    assert.ok(Math.abs(size.min.y - 0.955) < 1e-6);
+    const { width, height, depth } = enclosures[name];
+    if (name !== 'unraid') {
+      // Check the external case dimensions before rotation. Allow 5 mm for
+      // feet, exposed screws, switches and the thickness of the front trim.
+      const local = unit.clone();
+      local.rotation.y = 0;
+      const dims = new THREE.Box3().setFromObject(local).getSize(new THREE.Vector3()).divideScalar(0.004);
+      assert.ok(Math.abs(dims.x - depth) <= 5 && Math.abs(dims.y - height) <= 5 && Math.abs(dims.z - width) <= 5);
+    } else {
+      assert.ok(Math.abs((size.max.x - size.min.x) / 0.004 - width) < 2);
+    }
+    return size;
+  });
+  assert.ok(bounds[0].max.x < bounds[1].min.x && bounds[1].max.x < bounds[2].min.x);
+  assert.ok(bounds[2].max.x < 30.52);
+  const chassis = scene.getObjectByName('4U chassis');
+  const slot = chassis.localToWorld(new THREE.Vector3(-0.24, -0.075, -0.33));
+  assert.ok(close(slot.x, bay.armX) && close(slot.y, bay.armY) && close(slot.z, bay.armZ));
+  const door = scene.getObjectByName('Rack door');
+  // The elbow passes close to the left upright and the cabinet roof.
+  // Test actual rotating meshes as well as the gripper's centre line.
+  const rim = scene.getObjectByName('unraid').children.filter((part) => part.isMesh)
+    .map((part) => new THREE.Box3().setFromObject(part, true));
+  const links = [];
+  scene.getObjectByName('Homelab A2').traverse((part) => {
+    if (part.isMesh) links.push(part);
+  });
+  const moving = new THREE.Box3();
+  m.select(request('homelab'));
+  for (let frame = 0; frame < 24 * 60; frame++) {
+    const s = m.advance(1 / 60);
+    lab.update(s);
+    assert.equal(door.rotation.y, s.rackDoor);
+    if (s.armX > robot.x) {
+      scene.getObjectByName('Homelab A1').updateMatrixWorld(true);
+      for (const part of links) {
+        moving.setFromObject(part, true);
+        assert.ok(!rim.some((edge) => edge.intersectsBox(moving)), 'arm clears the cabinet during ' + s.phase);
+      }
+    }
+    if (s.fingers === 1) {
+      const openDoor = new THREE.Box3().setFromObject(door);
+      assert.ok(openDoor.min.x > bay.armX + 0.22);
+      assert.ok(openDoor.max.x < bounds[1].min.x);
+    }
+  }
+  assert.equal(door.rotation.y, 0);
+});
+
 test('all six joints move smoothly and the rendered gripper stays aligned through both transfers', () => {
   // Exercise the real Three.js hierarchy without a WebGL context or decorative meshes.
   const scene = new THREE.Scene();
@@ -138,7 +212,7 @@ test('all six joints move smoothly and the rendered gripper stays aligned throug
   for (const loadDrive of [true, false]) {
     m.select({ ...request('homelab'), loadDrive });
     const ranges = axes.map(() => ({ min: Infinity, max: -Infinity, velocity: 0 }));
-    for (let frame = 0; frame < 21 / dt; frame++) {
+    for (let frame = 0; frame < 24 / dt; frame++) {
       const state = m.advance(dt);
       lab.update(state);
       for (const [i, { joint, axis }] of axes.entries()) {
@@ -172,7 +246,7 @@ test('the arm reaches both seats, keeps the drive level and never shares the gan
   const { x, y, z, upper, lower, rise, reach } = robot;
   const dt = 1 / 120;
   let prev = drivePosition(m.state);
-  const velocities = { armX: 0, armY: 0, armZ: 0, armClock: 0 };
+  const velocities = { armX: 0, armY: 0, armZ: 0, armClock: 0, rackDoor: 0 };
   for (const loadDrive of [true, false]) {
     m.select({ ...request('homelab'), loadDrive });
     const phases = new Set();
@@ -186,6 +260,7 @@ test('the arm reaches both seats, keeps the drive level and never shares the gan
       assert.ok(close(y + upper * Math.sin(shoulder) + lower * Math.sin(shoulder + elbow) - rise, s.armY));
       assert.ok(close(z + Math.cos(base) * r - reach, s.armZ));
       if (s.fingers > 0) {
+        assert.equal(s.rackDoor, Math.PI / 2);
         assert.equal(s.armClock, 0);
         assert.equal(s.held, null);
         assert.equal(s.y, travel);
@@ -197,7 +272,11 @@ test('the arm reaches both seats, keeps the drive level and never shares the gan
       if (s.fingers === 1 && !close(drive[0], prev[0])) assert.ok(close(Math.max(drive[2], prev[2]), 1.65));
       if (s.phase === 'Inserting') {
         assert.equal(drive[0], beds.rack);
-        assert.equal(drive[1], 2.08);
+        assert.equal(drive[1], bay.armY);
+      }
+      if (s.rackDoor > 0 && s.rackDoor < Math.PI / 2) {
+        assert.equal(s.armClock, -Math.PI / 4);
+        assert.equal(s.fingers, 0);
       }
       for (const axis of Object.keys(velocities)) {
         const v = (s[axis] - before[axis]) / dt;
@@ -213,12 +292,14 @@ test('the arm reaches both seats, keeps the drive level and never shares the gan
     assert.equal(m.state.installed, loadDrive);
     assert.equal(m.state.tray.x, loadDrive ? beds.handoff : beds.tray);
     assert.equal(m.state.fingers, 0);
-    for (const phase of ['Turning', 'Gripping drive', 'Extracting', 'Releasing drive']) assert.ok(phases.has(phase));
+    assert.equal(m.state.rackDoor, 0);
+    for (const phase of ['Opening rack', 'Turning', 'Gripping drive', 'Extracting', 'Releasing drive', 'Closing rack'])
+      assert.ok(phases.has(phase));
   }
 });
 
 test('leaving during the handoff preserves the drive for a later visit', () => {
-  for (const t of [6.9, 8, 10.1, 12.5, 15, 17]) {
+  for (const t of [6.9, 8, 10.1, 11.4, 12.5, 15, 17, 20.1]) {
     const m = createMotion(1, 1, 4);
     m.select(request('homelab'));
     m.advance(t);
@@ -229,7 +310,8 @@ test('leaving during the handoff preserves the drive for a later visit', () => {
     assert.equal(m.state.fingers, 0);
     m.select(request('homelab'));
     m.advance(25);
-    assert.deepEqual(drivePosition(m.state), [beds.rack, 2.08, 0.12]);
+    assert.deepEqual(drivePosition(m.state), [bay.armX, bay.armY, bay.armZ]);
+    assert.equal(m.state.rackDoor, 0);
   }
 });
 

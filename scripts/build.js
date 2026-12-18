@@ -37,8 +37,16 @@ const versionedAssets = [
   { path: 'assets/motion.js', refs: [] },
   { path: 'assets/render-quality.js', refs: [] },
   {
+    path: 'assets/homelab-hardware.js',
+    refs: [
+      ['./vendor/three.module.min.js', 'assets/vendor/three.module.min.js'],
+      ['./motion.js', 'assets/motion.js'],
+    ],
+  },
+  {
     path: 'assets/homelab-3d.js',
     refs: [
+      ['./homelab-hardware.js', 'assets/homelab-hardware.js'],
       ['./vendor/three.module.min.js', 'assets/vendor/three.module.min.js'],
       ['./motion.js', 'assets/motion.js'],
     ],
