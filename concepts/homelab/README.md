@@ -4,9 +4,9 @@ Run `npm run dev` after installing the dependencies, then [visit the homelab](ht
 
 ![The six-axis robot, black server rack, compact NAS and white desktop](../../media/homelab.webp)
 
-Choose **Unraid**, **TrueNAS** or **Desktop** to move the camera closer and read the parts list. **Overview** frames the whole station and shows the shared container list. Examples are labelled. The [local editor](../../docs/DEPLOYMENT.md#local-workflow) manages [components, NAS power and containers](../../content/homelab.json). These lists remain available without WebGL. The page makes no connections to the systems.
+**Running Services** frames the whole station and lists a selection of the software I run privately. Choose **Unraid**, **TrueNAS** or **Desktop** to move the camera closer and read the parts list. The [local editor](../../docs/DEPLOYMENT.md#local-workflow) manages [station text, services, hardware and NAS power](../../content/homelab.json). The lists work without WebGL. The page serves [logos](../../docs/CREDITS.md#homelab-logos) locally and makes no connections to the systems.
 
-The gantry sets down the carrier and retracts. The glass door opens while the six-axis robot is parked. The robot lifts the fourth drive, turns with the sled level and inserts it straight into the 4U chassis. The door closes once the arm parks. In **Overview** and **Unraid**, use **Unload drive** to reverse the sequence and **Load drive** to repeat it.
+The gantry sets down the carrier and retracts. The glass door opens while the six-axis robot is parked. The robot lifts the fourth drive, turns with the sled level and inserts it straight into the 4U chassis. The door closes once the arm parks. Under **Unraid**, use **Unload drive** to reverse the sequence and **Load drive** to repeat it. The camera widens for the transfer, then returns to the rack.
 
 The [original Three.js models](../../assets/homelab-hardware.js) share a display scale of four scene units per metre. Approximate dimensions are given in millimetres. Internal layouts and accessories are illustrative. Product names identify the equipment.
 

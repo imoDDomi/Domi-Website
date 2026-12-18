@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { logos } from './service-logos.js';
 
 export const contentFile = new URL('../content/portfolio.json', import.meta.url);
 export const homelabFile = new URL('../content/homelab.json', import.meta.url);
@@ -69,13 +70,43 @@ const sections = {
 // are editable, while software is deliberately independent of the hosts.
 export const systems = ['unraid', 'truenas', 'desktop'];
 
+function labView(view, id) {
+  return {
+    tab: field(view?.tab, `${id} tab label`, 20),
+    title: field(view.title, `${id} camera title`, 60),
+    caption: field(view.caption, `${id} camera caption`, 160),
+  };
+}
+
+function services(view) {
+  if (!Array.isArray(view?.items) || view.items.length > 100)
+    throw new InputError('Keep up to 100 services in the shared list.');
+  const seen = new Set();
+  const items = view.items.map((item, i) => {
+    const name = field(item?.name, `service name at row ${i + 1}`, 48);
+    const purpose = field(item.purpose, `service description at row ${i + 1}`, 96);
+    const logo = option(item.logo, 'service logo', ['', ...Object.keys(logos)]);
+    if (logo && name !== logos[logo].name)
+      throw new InputError(`Use the official name for the logo at row ${i + 1} or choose text only.`);
+    if (seen.has(name.toLowerCase())) throw new InputError(`Service at row ${i + 1} is already listed.`);
+    seen.add(name.toLowerCase());
+    return { name, purpose, logo };
+  });
+  return { ...labView(view, 'services'), items };
+}
+
 function homelab(input) {
-  const lab = {};
+  const lab = {
+    eyebrow: field(input?.eyebrow, 'station label', 48),
+    heading: field(input.heading, 'homelab heading', 48),
+    intro: field(input.intro, 'homelab introduction', 260),
+    services: services(input.services),
+  };
   for (const id of systems) {
     const system = input?.[id];
     if (!Array.isArray(system?.parts) || !system.parts.length || system.parts.length > 100)
       throw new InputError(`Keep between 1 and 100 components in ${id}.`);
-    const data = { title: field(system.title, `${id} title`, 60) };
+    const data = labView(system, id);
     if (id !== 'desktop') {
       const { watts } = system;
       if (watts !== null && (!Number.isFinite(watts) || watts < 0 || watts > 10000))
@@ -85,17 +116,9 @@ function homelab(input) {
     data.parts = system.parts.map((part, i) => ({
       label: field(part?.label, `${id} component name at row ${i + 1}`, 24),
       value: field(part.value, `${id} specification at row ${i + 1}`, 180),
-      overview: option(part.overview, 'overview setting', [true, false]),
     }));
     lab[id] = data;
   }
-  if (!Array.isArray(input.containers) || input.containers.length > 100)
-    throw new InputError('Keep up to 100 containers in the shared list.');
-  lab.containers = input.containers.map((item, i) => ({
-    name: field(item?.name, `container name at row ${i + 1}`, 48),
-    purpose: field(item.purpose, `container purpose at row ${i + 1}`, 96),
-    example: option(item.example, 'example setting', [true, false]),
-  }));
   return lab;
 }
 

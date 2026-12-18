@@ -22,9 +22,7 @@ const milestones = all('.milestone');
 const skills = all('.skill');
 const driveCycle = $('.drive-cycle');
 const systems = all('.lab-views input');
-const systemNotes = Object.fromEntries(all('.lab-units dd').map((unit) => [
-  unit.dataset.unit, [unit.querySelector('strong').textContent, unit.querySelector('span').textContent],
-]));
+const systemNotes = Object.fromEntries(systems.map((input) => [input.value, input.dataset]));
 let loadDrive = true;
 const tabs = all('.tabs button');
 const dock = $('.projects-dock');
@@ -114,7 +112,7 @@ const names = [
   'Automated Pick & Place',
   'Career & Education',
   'Skill Measurement',
-  'Homelab · Drive transfer',
+  null, // Homelab views supply their own title and caption.
   'Full Line Overview',
 ];
 const descriptions = [
@@ -122,7 +120,7 @@ const descriptions = [
   'Choose a project to see the gantry exchange carriers between the CNC cell, inspection table and buffer.',
   'The rollers line up the selected milestone for the gripper to lift.',
   'The gantry places the display on a scale from 1 to 5 to show my self-rating.',
-  'The gantry sets down a carrier. A six-axis robot keeps the drive level on its way to the rack.',
+  null,
   'One overhead rail connects every station, from the loading table to the homelab.',
 ];
 let operation = 'Positioning',
@@ -151,7 +149,7 @@ function updateTelemetry() {
   driveCycle.textContent = ready
     ? (loadDrive ? 'Unload drive' : 'Load drive')
     : (loadDrive ? 'Loading…' : 'Unloading…');
-  hud.textContent = paused ? 'Animation paused' : hardware ? systemNotes[system][0]
+  hud.textContent = paused ? 'Animation paused' : hardware ? systemNotes[system].title
     : machine ? action + ' · ' + texts[active] : texts[active];
   const settled = machine && operationStation === 'projects' && operation === 'Clamped' && !paused;
   $('.dock-status').textContent =
@@ -162,7 +160,7 @@ function updateTelemetry() {
 function selectedSystem() {
   return active === 4 ? systems.find((input) => input.checked).value : 'overview';
 }
-function updateScene(force = false) {
+function updateScene({ force = false, followDrive = false } = {}) {
   const system = selectedSystem();
   const key = [active, project, skill, milestone, paused, loadDrive, system].join('/');
   if (!force && previousScene === key) return;
@@ -172,11 +170,11 @@ function updateScene(force = false) {
   root.dataset.station = station;
   explainer.classList.toggle('is-left', active === 1);
   const note = systemNotes[system];
-  reading.textContent = active === 3 ? item.title : note?.[0] ?? names[active];
+  reading.textContent = active === 3 ? item.title : note?.title ?? names[active];
   $('.explainer-desc').textContent =
-    active === 3 ? skills[skill].querySelector('.description').textContent : note?.[1] ?? descriptions[active];
+    active === 3 ? skills[skill].querySelector('.description').textContent : note?.caption ?? descriptions[active];
   explainer.hidden = !machine && active !== 3;
-  machine?.select({ station, project, milestone, skill, level: item.level, loadDrive, system });
+  machine?.select({ station, project, milestone, skill, level: item.level, loadDrive, system, followDrive });
   updateTelemetry();
 }
 function togglePause(value) {
@@ -217,7 +215,7 @@ function fallback(state = 'failed') {
   showMode(state);
   if (state === 'failed') status.textContent = 'Live 3D is unavailable. Showing station previews.';
   if (paused) togglePause(false);
-  updateScene(true);
+  updateScene({ force: true });
 }
 async function mountScene() {
   if (machine) return showMode('live');
@@ -244,7 +242,7 @@ async function mountScene() {
 
     if (!machine) return fallback('failed');
     showMode('live');
-    updateScene(true);
+    updateScene({ force: true });
   } catch (error) {
     failed(error);
   }
@@ -292,10 +290,6 @@ function chooseProject(index, manual = false) {
   }
   if (active >= 0) updateScene();
 }
-function showLabOverview() {
-  systems[0].checked = true;
-  measureScroll();
-}
 $('.lab-views').addEventListener('change', () => {
   stopTour();
   measureScroll();
@@ -304,9 +298,8 @@ $('.lab-views').addEventListener('change', () => {
 driveCycle.addEventListener('click', () => {
   stopTour();
   loadDrive = !loadDrive;
-  showLabOverview();
   focusStation(4);
-  updateScene();
+  updateScene({ followDrive: true });
 });
 $('.pager').hidden = count === 1;
 $('.prev').addEventListener('click', () => chooseProject(project - 1, true));
@@ -533,7 +526,8 @@ function startTour() {
     [
       () => {
         loadDrive = true;
-        showLabOverview();
+        systems[0].checked = true;
+        measureScroll();
         go(4);
         updateScene();
       },

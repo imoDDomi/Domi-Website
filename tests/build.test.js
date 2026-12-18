@@ -77,6 +77,33 @@ test('build outputs content-hashed CSS/JS assets and rewrites HTML and ESM refer
   }
 });
 
+test('build ships only selected service logos and their matching credits and licenses', async () => {
+  const { sandbox, output } = await isolatedBuild(async (root) => {
+    const path = join(root, 'content/homelab.json');
+    const lab = JSON.parse(await readFile(path));
+    lab.services.items = [
+      { name: 'Syncthing', purpose: 'Sync', logo: 'syncthing' },
+      { name: 'Kimai', purpose: 'Time', logo: 'kimai' },
+    ];
+    await writeFile(path, JSON.stringify(lab));
+  });
+  try {
+    const credits = await readFile(join(output, 'impressum.html'), 'utf8');
+    assert.match(credits, /Syncthing logo/);
+    assert.match(credits, /Kimai logo/);
+    assert.match(credits, /CC BY-SA 4.0/);
+    assert.doesNotMatch(credits, /Firefox|Stonkarr|Jellyfin|{{serviceCredits}}/);
+    for (const path of ['media/services/syncthing.svg', 'media/services/kimai.svg', 'licenses/MPL-2.0.txt']) {
+      assert.deepEqual(await readFile(join(output, path)), await readFile(join(sandbox, path)));
+    }
+    for (const path of ['media/services/stonkarr.svg', 'licenses/stonkarr-MIT.txt']) {
+      await assert.rejects(() => stat(join(output, path)), { code: 'ENOENT' });
+    }
+  } finally {
+    await rm(sandbox, { recursive: true, force: true });
+  }
+});
+
 test('editing a leaf module cascades hashes through factory-3d.js, main-3d.js and index.html', async () => {
   const first = await isolatedBuild();
   const second = await isolatedBuild(async (sandbox) => {

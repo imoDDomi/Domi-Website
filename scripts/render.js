@@ -1,4 +1,5 @@
 import { systems } from './content.js';
+import { logos, usedLogos } from './service-logos.js';
 
 const escapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (text) => text.replace(/[&<>"']/g, (char) => escapeMap[char]);
@@ -52,26 +53,45 @@ function skill(s) {
         </button>`;
 }
 
-function containers(items) {
+function labTabs(lab) {
+  const views = lab.services.items.length ? ['services', ...systems] : systems;
+  return views.map((id, i) => {
+    const { tab, title, caption } = lab[id];
+    return `<label><input class="sr-only" type="radio" name="lab-view" value="${id}"${i === 0 ? ' checked' : ''}
+      data-title="${escape(title)}" data-caption="${escape(caption)}">${escape(tab)}</label>`;
+  }).join('\n');
+}
+
+function serviceList({ tab, items }) {
   if (!items.length) return '';
-  const examples = items.every((item) => item.example);
-  const cards = items.map(({ name, purpose, example }) =>
-    `<li><strong>${escape(name)}</strong>${example && !examples ? '<small>Example</small>' : ''}
-      <span>${escape(purpose)}</span></li>`);
-  return `<section class="lab-containers" data-system="overview" aria-labelledby="container-heading">
-    <h3 id="container-heading">Software containers${examples ? ' <small>Examples</small>' : ''}</h3>
-    <ul>${cards.join('')}</ul>
-  </section>`;
+  const rows = items.map(({ name, purpose, logo }) => {
+    const icon = logo ? `<img width="32" height="32" alt="" src="./media/services/${logo}.svg">` : '';
+    return `<li>${icon}<strong>${escape(name)}</strong><span>${escape(purpose)}</span></li>`;
+  });
+  const credits = items.some((item) => item.logo)
+    ? '<a href="./impressum.html#service-logos">Logo credits</a>' : '';
+  return `<div class="lab-services" data-system="services">
+    <ul aria-label="${escape(tab)}">${rows.join('\n')}</ul>${credits}
+  </div>`;
+}
+
+function serviceCredits(items) {
+  const ids = usedLogos(items);
+  if (!ids.length) return '';
+  const credits = ids.map((id) => {
+    const { name, author, source, license, notice } = logos[id];
+    return `<li><a href="${source}">${name} logo</a> by ${author} ·
+      <a href="${license.href ?? './licenses/' + license.file}">${license.label}</a>${notice ? '. ' + notice : ''}</li>`;
+  });
+  return `<h2 id="service-logos">Homelab logo credits</h2>
+    <p>These unmodified logos identify software I use in my personal homelab. All trademarks belong to their respective owners. No third-party endorsement is implied.</p>
+    <ul>${credits.join('\n')}</ul>`;
 }
 
 function hardware(lab) {
-  const tags = { unraid: 'NAS 01', truenas: 'NAS 02', desktop: 'PC 01' };
-  const units = [], details = [];
+  const details = [];
   for (const id of systems) {
     const { title, parts, watts } = lab[id];
-    const highlights = parts.filter((part) => part.overview).map((part) => part.value.split('\n')[0].trim());
-    const summary = highlights.join(' · ') || `${parts.length} ${parts.length === 1 ? 'component' : 'components'}`;
-    units.push(`<dt>${tags[id]}</dt><dd data-unit="${id}"><strong>${escape(title)}</strong><span>${escape(summary)}</span></dd>`);
     const rows = parts.map(({ label, value }) =>
       `<dt>${escape(label)}</dt><dd>${escape(value).replaceAll('\n', '<br>')}</dd>`);
     if (id !== 'desktop') {
@@ -79,14 +99,13 @@ function hardware(lab) {
         : `${watts} W avg · ≈ ${(watts * 24 * 365 / 1000).toFixed(1)} kWh/year (24/7)`;
       rows.push(`<dt>Energy use</dt><dd class="lab-energy">${energy}</dd>`);
     }
-    details.push(`<dl class="lab-parts" data-system="${id}">${rows.join('\n')}</dl>`);
+    details.push(`<dl class="lab-parts" data-system="${id}" aria-label="${escape(title)}">${rows.join('\n')}</dl>`);
   }
-  return `<dl class="lab-units" data-system="overview">${units.join('\n')}</dl>
-    ${containers(lab.containers)}
-    ${details.join('\n')}`;
+  return details.join('\n');
 }
 
 export function render(template, data) {
+  const lab = data.homelab;
   const slots = {
     projects: data.projects.map(project).join('\n          '),
     tabs: data.projects
@@ -97,7 +116,13 @@ export function render(template, data) {
       .join(''),
     career: timeline(data.career),
     skills: data.skills.map(skill).join('\n        '),
-    homelab: hardware(data.homelab),
+    labLabel: escape(lab.eyebrow),
+    labHeading: escape(lab.heading).replace(/\S+$/, '<span>$&</span>'),
+    labIntro: escape(lab.intro),
+    labTabs: labTabs(lab),
+    homelab: serviceList(lab.services) + hardware(lab),
+    rackTitle: escape(lab.unraid.title),
+    serviceCredits: serviceCredits(lab.services.items),
   };
   return template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
 }

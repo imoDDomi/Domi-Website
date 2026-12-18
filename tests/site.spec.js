@@ -122,9 +122,9 @@ test('no JavaScript still exposes all content and contact links', async ({ brows
   await page.goto(base);
   await expect(page.locator('.project:visible')).toHaveCount(5);
   await expect(page.locator('.skill:visible')).toHaveCount(12);
-  for (const name of ['unraid', 'truenas', 'desktop', 'overview']) {
+  for (const name of ['unraid', 'truenas', 'desktop', 'services']) {
     await page.locator('.lab-views label:has(input[value="' + name + '"])').click();
-    await expect(page.locator('.lab-specs dl:visible')).toHaveAttribute('data-system', name);
+    await expect(page.locator('.lab-specs [data-system]:visible')).toHaveAttribute('data-system', name);
   }
   await expect(page.locator('.lab-footer')).toBeHidden();
   await expect(page.locator('nav')).toBeVisible();
@@ -344,7 +344,36 @@ test('editor persists CV, levels, project, upload and removal in an isolated bui
   expect((await request.get(url.href)).status()).toBe(404);
 });
 
-test('homelab editor saves components, measured draw and one shared container list', async ({ page, request }) => {
+test('services are local, credited and separate from hardware on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  const { homelab } = await readContent();
+  const remote = [];
+  page.on('request', (req) => {
+    if (!req.url().startsWith(base + '/')) remote.push(req.url());
+  });
+  await page.goto(base + '/#homelab');
+  await expect(page.locator('.lab-views label')).toHaveText(
+    ['services', 'unraid', 'truenas', 'desktop'].map((id) => homelab[id].tab),
+  );
+  await expect(page.locator('.lab-parts:visible')).toHaveCount(0);
+  const list = page.locator('.lab-services');
+  await expect(list.locator('strong')).toHaveText(homelab.services.items.map((s) => s.name));
+  const logos = homelab.services.items.filter((s) => s.logo);
+  await expect(list.locator('img')).toHaveCount(logos.length);
+  expect(await list.locator('img').evaluateAll(async (images) => {
+    await Promise.all(images.map((img) => img.decode()));
+    return images.map((img) => img.getAttribute('src'));
+  })).toEqual(logos.map((s) => './media/services/' + s.logo + '.svg'));
+  await expect(page.locator('.lab-footer')).toBeHidden();
+  if (logos.length) {
+    await list.getByRole('link', { name: 'Logo credits' }).click();
+    await expect(page.locator('#service-logos')).toBeVisible();
+    for (const item of logos) await expect(page.locator('.legal li')).toContainText([item.name + ' logo']);
+  }
+  expect(remote).toEqual([]);
+});
+
+test('homelab editor saves station text, logos, components and measured draw', async ({ page, request }) => {
   const endpoint = local + '/api/content';
   const state = async () => (await request.get(endpoint)).json();
   const initial = await state();
@@ -353,8 +382,8 @@ test('homelab editor saves components, measured draw and one shared container li
   });
   const original = await readFile(join(sandbox, 'content/portfolio.json'), 'utf8');
   const draft = structuredClone(initial.data);
-  draft.homelab.containers = [{ name: 'Sample', purpose: 'Storage', example: true }];
-  draft.homelab.unraid.parts = [{ label: 'CPU', value: 'Processor', overview: true }];
+  draft.homelab.services.items = [{ name: 'Sample', purpose: 'Storage', logo: '' }];
+  draft.homelab.unraid.parts = [{ label: 'CPU', value: 'Processor' }];
   try {
     expect((await submit(draft, initial.version)).ok()).toBe(true);
     const before = await state();
@@ -371,54 +400,68 @@ test('homelab editor saves components, measured draw and one shared container li
     await expect(page.locator('#entries button')).toHaveCount(4);
     await expect(page.locator('#add')).toBeHidden();
     await expect(page.locator('.order')).toBeHidden();
+    await page.locator('summary').click();
+    await page.getByLabel('Heading', { exact: true }).fill('My workshop.');
+    await page.getByLabel('Tab label').fill('Self-hosted');
+    await choose('Unraid');
     await expect(page.getByRole('button', { name: 'Delete component 1' })).toBeDisabled();
     await audit(page);
-    await page.getByLabel('System heading').fill('Rack & NAS');
+    await page.getByLabel('Camera title').fill('Rack & NAS');
+    await page.getByLabel('Camera caption').fill('Card <test> · Processor');
     await page.getByLabel('Average draw (W)').fill('27.5');
     await expect(page.locator('form')).toContainText('240.9 kWh/year');
     await page.getByRole('button', { name: '+ Add component' }).click();
     const last = page.locator('.inventory-row').last();
     await last.getByLabel('Component', { exact: true }).fill('GPU');
     await last.getByLabel('Specification').fill('Card <test>\nSecond line');
-    await last.getByLabel('Overview').check();
     await page.getByRole('button', { name: 'Move component 2 up' }).click();
     await choose('TrueNAS SCALE');
     await page.getByLabel('Average draw (W)').fill('');
     await choose('Desktop PC');
     await expect(page.getByLabel('Average draw (W)')).toHaveCount(0);
-    await choose('Software containers');
+    await choose('Running Services');
     await audit(page);
-    await page.getByRole('button', { name: '+ Add container' }).click();
-    await last.getByLabel('Container name').fill('My app');
+    await page.getByRole('button', { name: '+ Add service' }).click();
+    await last.getByLabel('Service and logo').selectOption('syncthing');
+    await expect(last.locator('img')).toHaveAttribute('src', '/logos/syncthing.svg');
+    await expect(last.getByLabel('Service name')).toBeHidden();
     await last.getByLabel('Purpose').fill('Monitoring');
-    await page.getByRole('button', { name: 'Move container 2 up' }).click();
+    await page.getByRole('button', { name: 'Move service 2 up' }).click();
     await save();
     expect((await submit(before.data, before.version)).status()).toBe(409);
     expect(await readFile(join(sandbox, 'content/portfolio.json'), 'utf8')).toBe(original);
     await edit();
+    await expect(page.getByLabel('Service and logo').first()).toHaveValue('syncthing');
+    await choose('Unraid');
     await expect(page.getByLabel('Component', { exact: true }).first()).toHaveValue('GPU');
     await expect(page.getByLabel('Average draw (W)')).toHaveValue('27.5');
     await page.route('**/assets/factory-3d*.js', (route) => route.abort());
     await page.goto(local + '/preview/#homelab');
-    await expect(page.locator('.lab-units strong').first()).toHaveText('Rack & NAS');
-    await expect(page.locator('.lab-units span').first()).toHaveText('Card <test> · Processor');
-    await expect(page.locator('.lab-containers')).toHaveCount(1);
-    await expect(page.locator('.lab-containers li').first()).toContainText('My app');
-    await expect(page.locator('.lab-containers li small')).toHaveText('Example');
+    await expect(page.locator('#homelab-heading')).toHaveText('My workshop.');
+    await expect(page.locator('.lab-views label').first()).toHaveText('Self-hosted');
+    await expect(page.locator('.lab-views [value="unraid"]')).toHaveAttribute('data-caption', 'Card <test> · Processor');
+    await expect(page.locator('.lab-services li').first()).toContainText('Syncthing');
+    await expect(page.locator('.lab-services img')).toHaveCount(1);
+    await expect(page.locator('.lab-services li').last()).toContainText('Sample');
     await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
-    await expect(page.locator('.lab-containers')).toBeHidden();
+    await expect(page.locator('.lab-services')).toBeHidden();
+    await expect(page.locator('.lab-parts:visible')).toHaveAccessibleName('Rack & NAS');
     await expect(page.locator('.lab-energy:visible')).toContainText('240.9 kWh/year');
     await page.locator('.lab-views label').filter({ hasText: 'TrueNAS' }).click();
     await expect(page.locator('.lab-energy:visible')).toHaveText('Not measured yet');
     await edit();
     page.on('dialog', (dialog) => dialog.accept());
+    await choose('Unraid');
     await page.getByRole('button', { name: 'Delete component 1' }).click();
-    await choose('Software containers');
-    await page.getByLabel('Example').last().uncheck();
-    await page.getByRole('button', { name: 'Delete container 1' }).click();
+    await choose('Running Services');
+    await page.getByRole('button', { name: 'Delete service 1' }).click();
+    await page.getByLabel('Service name').fill('Local app');
     await save();
     const { data } = await state();
-    expect(data.homelab.containers).toEqual([{ name: 'Sample', purpose: 'Storage', example: false }]);
+    expect(data.homelab.services.items).toEqual([{ name: 'Local app', purpose: 'Storage', logo: '' }]);
+    expect((await request.get(base + '/media/services/syncthing.svg')).status()).toBe(404);
+    expect((await request.get(local + '/logos/syncthing.svg')).status()).toBe(200);
+    expect((await request.get(local + '/logos/unknown.svg')).status()).toBe(404);
     expect(data.homelab.unraid.parts).toEqual(draft.homelab.unraid.parts);
   } finally {
     expect((await submit(initial.data, (await state()).version)).ok()).toBe(true);
@@ -507,8 +550,8 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
   expect(gauge.gauge).toBeCloseTo(slotX(skills[index].level));
   expect(gauge.position[0]).toBeGreaterThan(career.position[0]);
   await visit('homelab');
-  await expect(page.locator('.lab-units dd:visible')).toHaveCount(3);
-  await expect(page.locator('.lab-footer')).toBeVisible();
+  await expect(page.locator('.lab-services')).toBeVisible();
+  await expect(page.locator('.lab-footer')).toBeHidden();
   await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
   for (const [view, x] of [['unraid', 24], ['truenas', 27], ['desktop', 29]]) {
     const table = page.locator('.lab-specs dl:visible');
@@ -517,18 +560,27 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
     await expect(page.locator('.lab-footer')).toBeVisible({ visible: view === 'unraid' });
     await expect(page.locator('.drive-cycle')).toBeVisible({ visible: view === 'unraid' });
     await expect(page.locator('.lab-energy:visible')).toHaveCount(view === 'desktop' ? 0 : 1);
-    await expect(page.locator('.lab-containers')).toBeHidden();
+    await expect(page.locator('.lab-services')).toBeHidden();
+    await expect(page.locator('.reading strong')).toHaveText(homelab[view].title);
     await page.waitForFunction(([view, x]) => {
       const s = window.samples.at(-1);
       return s.system === view && Math.abs(s.position[0] - x) < 1 && s.position[2] < 9;
     }, [view, x]);
     await page.keyboard.press('ArrowRight');
   }
-  await expect(page.locator('.lab-units')).toBeVisible();
-  await expect(page.locator('.lab-footer')).toBeVisible();
+  await expect(page.locator('.lab-services')).toBeVisible();
+  await expect(page.locator('.lab-footer')).toBeHidden();
   const lab = await settle('Installed', 4);
   expect(lab.position[0]).toBeGreaterThan(gauge.position[0]);
+  await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
   await expect(page.locator('.drive-cycle')).toBeEnabled();
+  await page.waitForFunction(() => window.samples.at(-1).position[2] < 9);
+  await page.locator('.drive-cycle').click();
+  await expect(page.locator('.lab-views [value=unraid]')).toBeChecked();
+  await page.waitForFunction(() => window.samples.at(-1).position[2] > 9);
+  await settle('Unloaded', 4);
+  await page.waitForFunction(() => window.samples.at(-1).position[2] < 9);
+  await expect(page.locator('.lab-views [value=unraid]')).toBeChecked();
   await visit('contact');
   const end = await settle('Online', 5);
   expect(end.position[0]).toBeGreaterThan(gauge.position[0]);

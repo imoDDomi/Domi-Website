@@ -45,37 +45,45 @@ test('HTML content and accessible labels are escaped, including a one-project si
   assert.match(markup, /&quot;&lt;test&gt; &amp; \$&amp;/);
 });
 
-test('homelab summaries, energy and shared containers are generated from escaped editor fields', async () => {
+test('one shared service list, camera text and hardware use escaped editor fields', async () => {
   const data = await readContent();
   const { unraid, truenas, desktop } = data.homelab;
   unraid.parts = [
-    { label: 'Chip <x>', value: 'CPU & memory\nsecond line', overview: true },
-    { label: 'Board', value: 'Details only', overview: false },
+    { label: 'Chip <x>', value: 'CPU & memory\nsecond line' },
+    { label: 'Board', value: 'Details only' },
   ];
   unraid.title = 'Rack <test>';
+  unraid.caption = 'CPU & "memory"';
+  data.homelab.heading = 'My <lab>';
   unraid.watts = 20;
   truenas.watts = 0;
   desktop.watts = 30;
-  desktop.containers = [{ name: 'Host-specific' }];
-  data.homelab.containers = [
-    { name: 'Sample', purpose: 'Backup', example: true },
-    { name: 'Real <item>', purpose: 'A & B', example: false, host: 'local-address' },
+  desktop.services = [{ name: 'Host-specific' }];
+  data.homelab.services.items = [
+    { name: 'Real <item>', purpose: 'A & B', logo: '', host: 'local-address' },
+    { name: 'Jellyfin', purpose: 'Media library', logo: 'jellyfin' },
   ];
-  const markup = () => render('{{homelab}}', validate(data));
+  const markup = () => render('{{labHeading}}{{labTabs}}{{homelab}}{{serviceCredits}}', validate(data));
   const html = markup();
-  assert.match(html, /Rack &lt;test&gt;<\/strong><span>CPU &amp; memory<\/span>/);
+  assert.match(html, /My <span>&lt;lab&gt;<\/span>/);
+  assert.match(html, /data-title="Rack &lt;test&gt;" data-caption="CPU &amp; &quot;memory&quot;"/);
   assert.match(html, /Chip &lt;x&gt;<\/dt><dd>CPU &amp; memory<br>second line/);
   assert.match(html, /20 W avg · ≈ 175\.2 kWh\/year/);
   assert.match(html, /0 W avg · ≈ 0\.0 kWh\/year/);
   assert.equal(html.match(/Energy use/g).length, 2);
-  assert.equal(html.match(/Software containers/g).length, 1);
-  assert.match(html, /Sample<\/strong><small>Example<\/small>/);
+  assert.equal(html.match(/data-system="services"/g).length, 1);
+  assert.match(html, /value="services" checked/);
+  assert.match(html, /src="\.\/media\/services\/jellyfin.svg"/);
+  assert.match(html, /CC BY-SA 4.0/);
   assert.match(html, /Real &lt;item&gt;/);
   assert.match(html, /A &amp; B/);
-  assert.doesNotMatch(html, /Host-specific|local-address|<item>|<test>/);
-  data.homelab.containers = [];
+  assert.doesNotMatch(html, /Host-specific|local-address|<item>|<test>|lab-units|overview/);
+  data.homelab.services.items.pop();
+  assert.doesNotMatch(markup(), /service-logos|logo credits|<img/i);
+  data.homelab.services.items = [];
   truenas.watts = null;
-  assert.doesNotMatch(markup(), /Software containers/);
+  assert.doesNotMatch(markup(), /Running Services/);
+  assert.match(markup(), /value="unraid" checked/);
   assert.match(markup(), /Not measured yet/);
 });
 
@@ -86,10 +94,15 @@ test('invalid homelab drafts fail before building', async () => {
     assert.throws(() => validate(data), InputError);
   }
   data.homelab.unraid.watts = null;
-  data.homelab.containers = [{ name: 'Demo', purpose: 'test', example: 'false' }];
-  assert.throws(() => validate(data), InputError);
-  data.homelab.containers = [];
-  for (const parts of [[], [null], [{ label: 'CPU', value: ' ', overview: true }]]) {
+  const service = { name: 'Jellyfin', purpose: 'Media', logo: 'jellyfin' };
+  for (const logo of ['../test', 'https://example.org/a.svg', 'constructor', 'kimai', true, null]) {
+    data.homelab.services.items = [{ ...service, logo }];
+    assert.throws(() => validate(data), InputError);
+  }
+  data.homelab.services.items = [service, { ...service, name: 'jellyfin ', logo: '' }];
+  assert.throws(() => validate(data), /already listed/);
+  data.homelab.services.items = [];
+  for (const parts of [[], [null], [{ label: 'CPU', value: ' ' }]]) {
     data.homelab.desktop.parts = parts;
     assert.throws(() => validate(data), InputError);
   }

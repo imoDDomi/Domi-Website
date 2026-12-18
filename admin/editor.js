@@ -2,10 +2,10 @@ const $ = (selector) => document.querySelector(selector);
 const form = $('form');
 const labels = { projects: 'project', career: 'milestone', skills: 'skill' };
 const labViews = [
+  { id: 'services', title: 'Running Services' },
   { id: 'unraid', title: 'Unraid' },
   { id: 'truenas', title: 'TrueNAS SCALE' },
   { id: 'desktop', title: 'Desktop PC' },
-  { id: 'containers', title: 'Software containers' },
 ];
 let section = 'projects',
   index = 0,
@@ -21,7 +21,7 @@ if (!response.ok) {
   message('Could not load the portfolio. Check the terminal and reload.', true);
   throw new Error('Editor unavailable');
 }
-const { data, token, version: initial } = await response.json();
+const { data, token, serviceLogos, version: initial } = await response.json();
 let version = initial;
 const entries = () => section === 'homelab' ? labViews : data[section];
 const current = () => entries()[index];
@@ -57,70 +57,99 @@ function field(key, title, options = {}) {
   const label = element('label', title);
   const control = element(options.choices ? 'select' : options.multiline ? 'textarea' : 'input');
   control.name = options.name ?? key;
-  const checkbox = options.type === 'checkbox';
   if (options.choices) {
-    options.choices.forEach((value) => control.append(new Option(value, value)));
+    options.choices.forEach((value) => control.append(new Option(options.labels?.[value] ?? value, value)));
   } else {
     if (!options.multiline) control.type = options.type || 'text';
     control.maxLength = options.max || 72;
   }
-  control.required = !checkbox && !options.optional;
-  if (checkbox) control.checked = item[key];
-  else control.value = item[key] ?? '';
+  control.required = !options.optional;
+  control.value = item[key] ?? '';
   control.addEventListener('input', () => {
-    if (checkbox) item[key] = control.checked;
-    else if (control.type === 'number') item[key] = control.value === '' ? null : control.valueAsNumber;
+    if (control.type === 'number') item[key] = control.value === '' ? null : control.valueAsNumber;
     else item[key] = key === 'level' ? Number(control.value) : control.value;
     if (key === 'title' && section !== 'homelab')
       $('#entries').children[index].textContent = control.value || 'Untitled';
     changed();
   });
-  if (checkbox) label.prepend(control);
-  else label.append(control);
+  label.append(control);
   (options.parent ?? form).append(label);
   return control;
 }
 
+function serviceFields(row, item, i) {
+  const identity = element('div');
+  identity.className = 'service-identity';
+  const icon = element('img');
+  icon.alt = '';
+  identity.append(icon);
+  row.append(identity);
+  const picker = field('logo', 'Service and logo', {
+    item, parent: identity, name: 'logo-' + i, optional: true,
+    choices: ['', ...Object.keys(serviceLogos)], labels: { '': 'Text only', ...serviceLogos },
+  });
+  const name = field('name', 'Service name', { item, parent: identity, name: 'name-' + i, max: 48 });
+  function sync() {
+    icon.hidden = !item.logo;
+    name.parentElement.hidden = name.disabled = !!item.logo;
+    if (item.logo) {
+      icon.src = '/logos/' + item.logo + '.svg';
+      item.name = name.value = serviceLogos[item.logo];
+    }
+  }
+  picker.addEventListener('input', sync);
+  sync();
+  field('purpose', 'Purpose', { item, parent: row, name: 'detail-' + i, max: 96 });
+}
+
 function labFields() {
   const { id, title } = current();
-  const software = id === 'containers';
-  const system = data.homelab[id];
-  const rows = software ? system : system.parts;
-  const kind = software ? 'container' : 'component';
+  const software = id === 'services';
+  const lab = data.homelab;
+  const system = lab[id];
+  const rows = software ? system.items : system.parts;
+  const kind = software ? 'service' : 'component';
   $('h1').textContent = software ? title : title + ' hardware';
 
   if (software) {
-    form.append(element('p', 'One public list for the entire homelab. Replace the samples and uncheck Example. Leave out hostnames, ports and credentials.'));
-  } else {
-    const heading = element('div');
-    heading.className = 'lab-heading';
-    form.append(heading);
-    field('title', 'System heading', { item: system, parent: heading, max: 60 });
-    if (id !== 'desktop') {
-      const watts = field('watts', 'Average draw (W)', {
-        item: system, parent: heading, type: 'number', optional: true,
-      });
-      watts.min = '0';
-      watts.max = '10000';
-      watts.step = 'any';
-      watts.placeholder = 'Not measured';
-      const estimate = element('p');
-      const update = () => {
-        estimate.textContent = watts.value && watts.validity.valid
-          ? `Estimated energy use at 24/7 operation is ${(watts.valueAsNumber * 24 * 365 / 1000).toFixed(1)} kWh/year.`
-          : 'Enter the average measured at the wall or leave blank if unknown.';
-      };
-      watts.addEventListener('input', update);
-      update();
-      form.append(estimate);
-    }
-    form.append(element('p', 'Check Overview to show the first line of a specification in the summary and camera caption.'));
+    const text = element('details');
+    text.append(element('summary', 'Station text'));
+    field('eyebrow', 'Station label', { item: lab, parent: text, max: 48 });
+    field('heading', 'Heading', { item: lab, parent: text, max: 48 });
+    field('intro', 'Introduction', { item: lab, parent: text, multiline: true, max: 260 });
+    form.append(text);
+  }
+  const heading = element('div');
+  heading.className = 'lab-heading';
+  form.append(heading);
+  field('tab', 'Tab label', { item: system, parent: heading, max: 20 });
+  field('title', 'Camera title', { item: system, parent: heading, max: 60 });
+  field('caption', 'Camera caption', { item: system, max: 160, multiline: true });
+  if (software) {
+    form.append(element('p', 'Choose a reviewed logo to use its official name and credits, or select Text only. List each service once. Keep hostnames, ports and credentials private. An empty list hides this tab.'));
+  } else if (id !== 'desktop') {
+    const watts = field('watts', 'Average draw (W)', {
+      item: system, type: 'number', optional: true,
+    });
+    watts.min = '0';
+    watts.max = '10000';
+    watts.step = 'any';
+    watts.placeholder = 'Not measured';
+    const estimate = element('p');
+    const update = () => {
+      estimate.textContent = watts.value && watts.validity.valid
+        ? `Estimated energy use at 24/7 operation is ${(watts.valueAsNumber * 24 * 365 / 1000).toFixed(1)} kWh/year.`
+        : 'Enter the average measured at the wall or leave blank if unknown.';
+    };
+    watts.addEventListener('input', update);
+    update();
+    form.append(estimate);
   }
 
   function refresh(position) {
     changed();
     render();
-    const target = form.querySelectorAll('.inventory-row')[position]?.querySelector('input') ?? $('#add-row');
+    const target = form.querySelectorAll('.inventory-row')[position]?.querySelector('input, select') ?? $('#add-row');
     target.focus();
   }
   rows.forEach((item, i) => {
@@ -129,16 +158,11 @@ function labFields() {
     const name = kind + ' ' + (i + 1);
     row.setAttribute('role', 'group');
     row.setAttribute('aria-label', name);
-    const options = { item, parent: row };
-    field(software ? 'name' : 'label', software ? 'Container name' : 'Component', {
-      ...options, name: 'name-' + i, max: software ? 48 : 24,
-    });
-    field(software ? 'purpose' : 'value', software ? 'Purpose' : 'Specification', {
-      ...options, name: 'detail-' + i, max: software ? 96 : 180, multiline: !software,
-    });
-    field(software ? 'example' : 'overview', software ? 'Example' : 'Overview', {
-      ...options, name: 'flag-' + i, type: 'checkbox',
-    });
+    if (software) serviceFields(row, item, i);
+    else {
+      field('label', 'Component', { item, parent: row, name: 'name-' + i, max: 24 });
+      field('value', 'Specification', { item, parent: row, name: 'detail-' + i, max: 180, multiline: true });
+    }
     const actions = element('div');
     actions.className = 'inventory-actions';
     function action(symbol, text, disabled, callback) {
@@ -169,7 +193,7 @@ function labFields() {
   add.type = 'button';
   add.disabled = rows.length >= 100;
   add.onclick = () => {
-    rows.push(software ? { name: '', purpose: '', example: false } : { label: '', value: '', overview: false });
+    rows.push(software ? { name: '', purpose: '', logo: '' } : { label: '', value: '' });
     refresh(rows.length - 1);
   };
   form.append(add);

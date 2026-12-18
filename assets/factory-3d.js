@@ -1056,6 +1056,7 @@ export function createFactory3DScene(
     pointerY = 0;
   let shift = 0, topInset = 0, verticalShift = 0;
   let system = 'overview';
+  let followDriveUntil = null;
   const look = new THREE.Vector3(),
     targetLook = new THREE.Vector3(),
     targetEye = new THREE.Vector3();
@@ -1090,7 +1091,9 @@ export function createFactory3DScene(
     targetEye.z -= 0.25 * swing;
     targetLook.x += 0.22 * swing;
     let desiredFov = a.fov + (b.fov - a.fov) * t;
-    const detail = lab.views[system];
+    // Keep the rack tab selected while the camera follows the full transfer.
+    if (gantry.phase === followDriveUntil) followDriveUntil = null;
+    const detail = followDriveUntil ? null : lab.views[system];
     const inset = detail && compact ? topInset * labWeight : 0;
     if (detail && labWeight > 0) {
       targetEye.lerp(temp.fromArray(detail.pos), labWeight);
@@ -1414,6 +1417,8 @@ export function createFactory3DScene(
         if (!raf) resume();
       } else if (idle || backdrop) invalidate();
       system = request.station === 'homelab' ? request.system ?? 'overview' : 'overview';
+      if (system !== 'unraid') followDriveUntil = null;
+      else if (request.followDrive) followDriveUntil = request.loadDrive ? 'Installed' : 'Unloaded';
       controller.select(request);
     },
     setProgress(value) {

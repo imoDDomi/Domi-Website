@@ -1,151 +1,148 @@
 {
+  "eyebrow": "Station 05 / Homelab",
+  "heading": "My homelab.",
+  "intro": "I run two NAS systems and build PCs as a hobby. I also help friends and acquaintances with their builds for free.",
+  "services": {
+    "tab": "Running Services",
+    "title": "Homelab · Drive transfer",
+    "caption": "The gantry sets down a carrier. A six-axis robot keeps the drive level on its way to the rack.",
+    "items": [
+      {
+        "name": "Stonkarr",
+        "purpose": "My tool for daily market briefings",
+        "logo": "stonkarr"
+      },
+      {
+        "name": "Syncthing",
+        "purpose": "File sync across devices",
+        "logo": "syncthing"
+      },
+      {
+        "name": "Jellyfin",
+        "purpose": "Streaming my media library",
+        "logo": "jellyfin"
+      },
+      {
+        "name": "Kimai",
+        "purpose": "Time tracking for projects",
+        "logo": "kimai"
+      },
+      {
+        "name": "Firefox Browser",
+        "purpose": "Web browsing in a container",
+        "logo": "firefox"
+      }
+    ]
+  },
   "unraid": {
+    "tab": "Unraid",
     "title": "Unraid · 12U rack",
+    "caption": "Intel Core i3-13100 · 4 × 4 TB WD Red · 2 × 1 TB NVMe SSD",
     "watts": 20,
     "parts": [
       {
         "label": "Rack",
-        "value": "DIGITUS Unique · 19″ · 12U · 600 mm deep\nBlack wall cabinet · glass door · 100 kg rating",
-        "overview": false
+        "value": "DIGITUS Unique · 19″ · 12U · 600 mm deep\nBlack wall cabinet · glass door · 100 kg rating"
       },
       {
         "label": "Chassis",
-        "value": "Inter-Tech 4U-4408 · 4U",
-        "overview": false
+        "value": "Inter-Tech 4U-4408 · 4U"
       },
       {
         "label": "CPU",
-        "value": "Intel Core i3-13100",
-        "overview": true
+        "value": "Intel Core i3-13100"
       },
       {
         "label": "Board",
-        "value": "ASUS PRIME H770-PLUS D4 · ATX",
-        "overview": false
+        "value": "ASUS PRIME H770-PLUS D4 · ATX"
       },
       {
         "label": "Memory",
-        "value": "Corsair Vengeance LPX · DDR4-3200\n32 GB (2 × 16 GB)",
-        "overview": false
+        "value": "Corsair Vengeance LPX · DDR4-3200\n32 GB (2 × 16 GB)"
       },
       {
         "label": "Drives",
-        "value": "4 × 4 TB WD Red · 2 × 1 TB NVMe SSD",
-        "overview": true
+        "value": "4 × 4 TB WD Red · 2 × 1 TB NVMe SSD"
       },
       {
         "label": "Cooling",
-        "value": "2 × Noctua NF-A8 PWM · 80 mm",
-        "overview": false
+        "value": "2 × Noctua NF-A8 PWM · 80 mm"
       },
       {
         "label": "PSU",
-        "value": "LEICKE 150 W · 12 V / 12.5 A\npicoPSU-160-XT · 160 W DC-DC",
-        "overview": false
+        "value": "LEICKE 150 W · 12 V / 12.5 A\npicoPSU-160-XT · 160 W DC-DC"
       },
       {
         "label": "Smart home",
-        "value": "Home Assistant Connect ZBT-2\ntado° Thread border router · Matter",
-        "overview": false
+        "value": "Home Assistant Connect ZBT-2\ntado° Thread border router · Matter"
       }
     ]
   },
   "truenas": {
+    "tab": "TrueNAS",
     "title": "TrueNAS SCALE · MasterBox Q500L",
+    "caption": "Intel Pentium Silver J5040 · 2 × 4 TB WD Red Plus",
     "watts": 20,
     "parts": [
       {
         "label": "Case",
-        "value": "Cooler Master MasterBox Q500L",
-        "overview": false
+        "value": "Cooler Master MasterBox Q500L"
       },
       {
         "label": "CPU",
-        "value": "Intel Pentium Silver J5040",
-        "overview": true
+        "value": "Intel Pentium Silver J5040"
       },
       {
         "label": "Board",
-        "value": "ASRock J5040-ITX · Mini-ITX",
-        "overview": false
+        "value": "ASRock J5040-ITX · Mini-ITX"
       },
       {
         "label": "Memory",
-        "value": "16 GB G.Skill Ripjaws · DDR4-2400\nSO-DIMM · CL16 · dual channel",
-        "overview": false
+        "value": "16 GB G.Skill Ripjaws · DDR4-2400\nSO-DIMM · CL16 · dual channel"
       },
       {
         "label": "Drives",
-        "value": "2 × 4 TB WD Red Plus\nWD40EFRX",
-        "overview": true
+        "value": "2 × 4 TB WD Red Plus\nWD40EFRX"
       }
     ]
   },
   "desktop": {
+    "tab": "Desktop",
     "title": "Desktop · Pure Base 500DX",
+    "caption": "Intel Core i9-11900K · Gigabyte GeForce RTX 3080 Ti",
     "parts": [
       {
         "label": "Case",
-        "value": "be quiet! Pure Base 500DX · white",
-        "overview": false
+        "value": "be quiet! Pure Base 500DX · white"
       },
       {
         "label": "CPU",
-        "value": "Intel Core i9-11900K\n8 cores · 3.5 GHz",
-        "overview": true
+        "value": "Intel Core i9-11900K\n8 cores · 3.5 GHz"
       },
       {
         "label": "GPU",
-        "value": "Gigabyte GeForce RTX 3080 Ti",
-        "overview": true
+        "value": "Gigabyte GeForce RTX 3080 Ti"
       },
       {
         "label": "Board",
-        "value": "ASRock Z590 Extreme · ATX",
-        "overview": false
+        "value": "ASRock Z590 Extreme · ATX"
       },
       {
         "label": "Memory",
-        "value": "G.Skill Trident Z RGB · DDR4-4000\n32 GB (4 × 8 GB)",
-        "overview": false
+        "value": "G.Skill Trident Z RGB · DDR4-4000\n32 GB (4 × 8 GB)"
       },
       {
         "label": "Drives",
-        "value": "500 GB Samsung 980 PRO NVMe\n2 TB Seagate BarraCuda HDD",
-        "overview": false
+        "value": "500 GB Samsung 980 PRO NVMe\n2 TB Seagate BarraCuda HDD"
       },
       {
         "label": "Cooling",
-        "value": "be quiet! Dark Rock Elite\n2 × 135 mm Silent Wings PWM",
-        "overview": false
+        "value": "be quiet! Dark Rock Elite\n2 × 135 mm Silent Wings PWM"
       },
       {
         "label": "PSU",
-        "value": "be quiet! Straight Power 11\n1,000 W · modular · 80 PLUS Gold",
-        "overview": false
+        "value": "be quiet! Straight Power 11\n1,000 W · modular · 80 PLUS Gold"
       }
     ]
-  },
-  "containers": [
-    {
-      "name": "Home Assistant",
-      "purpose": "Home automation",
-      "example": true
-    },
-    {
-      "name": "Jellyfin",
-      "purpose": "Media library",
-      "example": true
-    },
-    {
-      "name": "Paperless-ngx",
-      "purpose": "Document archive",
-      "example": true
-    },
-    {
-      "name": "Uptime Kuma",
-      "purpose": "Uptime monitoring",
-      "example": true
-    }
-  ]
+  }
 }
