@@ -3,9 +3,8 @@ import { mkdir, rename, writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { build } from './build.js';
-import { InputError, contentFile, homelabFile, imagePattern, readContent, uploadDir, validate } from './content.js';
+import { InputError, contentFile, homelabFile, imagePattern, readContent, servicePreviewSize, uploadDir, validate } from './content.js';
 import { file, json, listen, preview, send } from './local.js';
-import { logos } from './service-logos.js';
 
 const token = randomBytes(32).toString('hex');
 const digest = (value) => createHash('sha256').update(value).digest('hex');
@@ -106,12 +105,7 @@ export async function admin(req, res, path) {
   if (req.method === 'GET') {
     if (path === '/api/content') {
       const data = await readContent();
-      const serviceLogos = Object.fromEntries(Object.entries(logos).map(([id, logo]) => [id, logo.name]));
-      return json(res, { data, version: version(data), token, serviceLogos });
-    }
-    const logo = /^\/logos\/([a-z0-9-]+)\.svg$/.exec(path)?.[1];
-    if (logo && Object.hasOwn(logos, logo)) {
-      return file(res, fileURLToPath(new URL(`../media/services/${logo}.svg`, import.meta.url)));
+      return json(res, { data, version: version(data), token, servicePreviewSize });
     }
     if (path.startsWith('/images/') && imagePattern.test(path.slice(8))) {
       return file(res, fileURLToPath(new URL(path.slice(8), uploadDir)));

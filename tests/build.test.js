@@ -77,40 +77,25 @@ test('build outputs content-hashed CSS/JS assets and rewrites HTML and ESM refer
   }
 });
 
-test('build ships only selected service logos and their matching credits and licenses', async () => {
+test('build publishes the entire numbered list without service artwork, including for old drafts', async () => {
   const { sandbox, output } = await isolatedBuild(async (root) => {
     const path = join(root, 'content/homelab.json');
     const lab = JSON.parse(await readFile(path));
-    lab.services.items = [
-      { name: 'Syncthing', purpose: 'Sync', logo: 'syncthing' },
-      { name: 'Kimai', purpose: 'Time', logo: 'kimai' },
-      { name: 'Tailscale', purpose: 'Private access', logo: 'tailscale' },
-      { name: 'WireGuard', purpose: 'VPN', logo: 'wireguard' },
-    ];
+    lab.services.items = Array.from({ length: 9 }, (_, i) => ({
+      name: 'Sync ' + i, purpose: 'File sync', logo: 'syncthing',
+    }));
     await writeFile(path, JSON.stringify(lab));
   });
   try {
+    const page = await readFile(join(output, 'index.html'), 'utf8');
+    assert.match(page, /Show all 9 services/);
+    assert.match(page, /<strong>Sync 8<\/strong>/);
+    assert.doesNotMatch(page, /media\/services|syncthing|Logo credits/);
+    await assert.rejects(() => stat(join(output, 'media/services')), { code: 'ENOENT' });
     const credits = await readFile(join(output, 'impressum.html'), 'utf8');
-    assert.match(credits, /Syncthing logo/);
-    assert.match(credits, /Kimai logo/);
-    assert.match(credits, /CC BY-SA 4.0/);
-    assert.match(credits, /Tailscale is a registered trademark of Tailscale Inc\./);
-    assert.match(credits, /WireGuard is a registered trademark of Jason A\. Donenfeld/);
-    assert.match(credits, /href="\.\/licenses\/tailscale-BSD-3-Clause.txt"/);
-    assert.match(credits, /href="\.\/licenses\/wireguard-MIT.txt"/);
-    assert.doesNotMatch(credits, /Firefox|Stonkarr|Jellyfin|Uptime Kuma|{{serviceCredits}}/);
-    for (const path of [
-      'media/services/syncthing.svg', 'media/services/kimai.svg', 'licenses/MPL-2.0.txt',
-      'media/services/tailscale.svg', 'licenses/tailscale-BSD-3-Clause.txt',
-      'media/services/wireguard.svg', 'licenses/wireguard-MIT.txt',
-    ]) {
+    assert.doesNotMatch(credits, /service-logos|{{serviceCredits}}/);
+    for (const path of ['licenses/three-MIT.txt', 'licenses/jetbrains-mono-OFL.txt', 'licenses/manrope-OFL.txt']) {
       assert.deepEqual(await readFile(join(output, path)), await readFile(join(sandbox, path)));
-    }
-    for (const path of [
-      'media/services/stonkarr.svg', 'licenses/stonkarr-MIT.txt',
-      'media/services/uptime-kuma.svg', 'licenses/uptime-kuma-MIT.txt',
-    ]) {
-      await assert.rejects(() => stat(join(output, path)), { code: 'ENOENT' });
     }
   } finally {
     await rm(sandbox, { recursive: true, force: true });

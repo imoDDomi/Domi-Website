@@ -4,7 +4,9 @@ Run `npm run dev` after installing the dependencies, then [visit the homelab](ht
 
 ![The six-axis robot, black server rack, compact NAS and white desktop](../../media/homelab.webp)
 
-**Running Services** frames the whole station and lists a selection of the software I run privately. Choose **Unraid**, **TrueNAS** or **Desktop** to move the camera closer and read the parts list. The [local editor](../../docs/DEPLOYMENT.md#local-workflow) manages [station text, services, hardware and NAS power](../../content/homelab.json). The lists work without WebGL. The page serves [logos](../../docs/CREDITS.md#homelab-logos) locally and makes no connections to the systems.
+**Running Services** shows what I host at home and how I use it. Expand the numbered list to see every entry. With JavaScript disabled, the full list is visible immediately. All entries come from the [local editor](../../docs/DEPLOYMENT.md#local-workflow). The page makes no connections to my systems.
+
+Choose **Unraid**, **TrueNAS** or **Desktop** to move the camera closer and read the parts list. The editor also manages [station text, hardware and NAS power](../../content/homelab.json). The lists work without WebGL.
 
 The gantry sets down the carrier and retracts. The glass door opens while the six-axis robot is parked. The robot lifts the fourth drive, turns with the sled level and inserts it straight into the 4U chassis. The door closes once the arm parks. Under **Unraid**, use **Unload drive** to reverse the sequence and **Load drive** to repeat it. The camera widens for the transfer, then returns to the rack.
 

@@ -126,6 +126,9 @@ test('no JavaScript still exposes all content and contact links', async ({ brows
     await page.locator('.lab-views label:has(input[value="' + name + '"])').click();
     await expect(page.locator('.lab-specs [data-system]:visible')).toHaveAttribute('data-system', name);
   }
+  const { homelab } = await readContent();
+  await expect(page.locator('.lab-services li:visible')).toHaveCount(homelab.services.items.length);
+  await expect(page.locator('.service-toggle')).toBeHidden();
   await expect(page.locator('.lab-footer')).toBeHidden();
   await expect(page.locator('nav')).toBeVisible();
   await expect(page.locator('a[href^="mailto:"]')).toBeVisible();
@@ -344,36 +347,84 @@ test('editor persists CV, levels, project, upload and removal in an isolated bui
   expect((await request.get(url.href)).status()).toBe(404);
 });
 
-test('services are local, credited and separate from hardware on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 440, height: 956 });
-  const { homelab } = await readContent();
-  const remote = [];
-  page.on('request', (req) => {
-    if (!req.url().startsWith(base + '/')) remote.push(req.url());
+test.describe('Running Services on a phone', () => {
+  test.use({ viewport: { width: 440, height: 956 }, hasTouch: true });
+
+  test('expands in place, keeps the next service in view and collapses back to the lab', async ({ page }) => {
+    const { homelab } = await readContent();
+    const { items } = homelab.services;
+    const remote = [];
+    page.on('request', (req) => {
+      if (!req.url().startsWith(base + '/')) remote.push(req.url());
+    });
+    await page.goto(base + '/#homelab');
+    await expect(page.locator('html')).toHaveAttribute('data-station', 'homelab');
+    await expect(page.locator('html')).toHaveAttribute('data-line', /live|failed/);
+    await expect(page.locator('.lab-tab-name')).toHaveText(
+      ['services', 'unraid', 'truenas', 'desktop'].map((id) => homelab[id].tab),
+    );
+    await expect(page.locator('.lab-parts:visible')).toHaveCount(0);
+    await expect(page.locator('.lab-footer')).toBeHidden();
+    await expect(page.locator('.service-total')).toHaveText(String(items.length));
+    const list = page.locator('.lab-services');
+    const toggle = list.locator('.service-toggle');
+    const rows = list.locator('li:visible');
+    await expect(list.locator('img')).toHaveCount(0);
+    await expect(toggle).toHaveText(`Show all ${items.length} services`);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(rows).toHaveCount(8);
+    await expect(rows.locator('strong')).toHaveText(items.slice(0, 8).map((s) => s.name));
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveText('Show fewer services');
+    await expect(rows).toHaveCount(items.length);
+    await expect(rows.locator('strong')).toHaveText(items.map((s) => s.name));
+    await expect(rows.locator('.line-purpose')).toHaveText(items.map((s) => s.purpose));
+    await expect(rows.nth(8).locator('.line-number')).toHaveText('09');
+    await expect(rows.nth(8)).toBeInViewport({ ratio: 1 });
+    const firstNewRow = await rows.nth(8).boundingBox();
+    const stage = await page.locator('.gantry-explainer').boundingBox() ?? await page.locator('.site-header').boundingBox();
+    const hud = await page.locator('.director-hud').boundingBox();
+    expect(firstNewRow.y).toBeGreaterThanOrEqual(stage.y + stage.height - 1);
+    expect(firstNewRow.y + firstNewRow.height).toBeLessThan(hud.y);
+    await expect(page.locator('html')).toHaveAttribute('data-station', 'homelab');
+    await toggle.tap();
+    await expect(rows).toHaveCount(8);
+    await expect(rows.first()).toBeInViewport({ ratio: 1 });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('html')).toHaveAttribute('data-station', 'homelab');
+    expect(remote).toEqual([]);
   });
-  await page.goto(base + '/#homelab');
-  await expect(page.locator('.lab-views label')).toHaveText(
-    ['services', 'unraid', 'truenas', 'desktop'].map((id) => homelab[id].tab),
-  );
-  await expect(page.locator('.lab-parts:visible')).toHaveCount(0);
-  const list = page.locator('.lab-services');
-  await expect(list.locator('strong')).toHaveText(homelab.services.items.map((s) => s.name));
-  const logos = homelab.services.items.filter((s) => s.logo);
-  await expect(list.locator('img')).toHaveCount(logos.length);
-  expect(await list.locator('img').evaluateAll(async (images) => {
-    await Promise.all(images.map((img) => img.decode()));
-    return images.map((img) => img.getAttribute('src'));
-  })).toEqual(logos.map((s) => './media/services/' + s.logo + '.svg'));
-  await expect(page.locator('.lab-footer')).toBeHidden();
-  if (logos.length) {
-    await list.getByRole('link', { name: 'Logo credits' }).click();
-    await expect(page.locator('#service-logos')).toBeVisible();
-    for (const item of logos) await expect(page.locator('.legal li')).toContainText([item.name + ' logo']);
-  }
-  expect(remote).toEqual([]);
 });
 
-test('homelab editor saves station text, logos, components and measured draw', async ({ page, request }) => {
+test('the service list supports keyboard navigation without WebGL', async ({ page }) => {
+  await page.route('**/assets/factory-3d*.js', (route) => route.abort());
+  await page.goto(base + '/#homelab');
+  const toggle = page.locator('.service-toggle');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#service-list li').nth(8)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});
+
+test('editor shows which services are visible before expanding the list', async ({ page }) => {
+  const { homelab } = await readContent();
+  await page.goto(local);
+  await page.locator('[data-section=homelab]').click();
+  const divider = page.getByText('Shown when visitors expand the list');
+  await expect(divider).toBeVisible();
+  const ninth = page.getByLabel('Service name 9', { exact: true });
+  await expect(ninth).toHaveValue(homelab.services.items[8].name);
+  await page.getByRole('button', { name: 'Move service 9 up', exact: true }).click();
+  await expect(page.getByLabel('Service name 8', { exact: true })).toHaveValue(homelab.services.items[8].name);
+  await expect(ninth).toHaveValue(homelab.services.items[7].name);
+});
+
+test('homelab editor saves station text, ordered services, components and measured draw', async ({ page, request }) => {
   const endpoint = local + '/api/content';
   const state = async () => (await request.get(endpoint)).json();
   const initial = await state();
@@ -382,7 +433,7 @@ test('homelab editor saves station text, logos, components and measured draw', a
   });
   const original = await readFile(join(sandbox, 'content/portfolio.json'), 'utf8');
   const draft = structuredClone(initial.data);
-  draft.homelab.services.items = [{ name: 'Sample', purpose: 'Storage', logo: '' }];
+  draft.homelab.services.items = [{ name: 'Sample', purpose: 'Storage' }];
   draft.homelab.unraid.parts = [{ label: 'CPU', value: 'Processor' }];
   try {
     expect((await submit(draft, initial.version)).ok()).toBe(true);
@@ -422,27 +473,26 @@ test('homelab editor saves station text, logos, components and measured draw', a
     await choose('Running Services');
     await audit(page);
     await page.getByRole('button', { name: '+ Add service' }).click();
-    await last.getByLabel('Service and logo').selectOption('uptime-kuma');
-    await expect(last.locator('img')).toHaveAttribute('src', '/logos/uptime-kuma.svg');
-    await expect(last.getByLabel('Service name')).toBeHidden();
+    await last.getByLabel('Service name').fill('Uptime Kuma');
     await last.getByLabel('Purpose').fill('Monitoring');
     await page.getByRole('button', { name: 'Move service 2 up' }).click();
     await save();
     expect((await submit(before.data, before.version)).status()).toBe(409);
     expect(await readFile(join(sandbox, 'content/portfolio.json'), 'utf8')).toBe(original);
     await edit();
-    await expect(page.getByLabel('Service and logo').first()).toHaveValue('uptime-kuma');
+    await expect(page.getByLabel('Service name').first()).toHaveValue('Uptime Kuma');
     await choose('Unraid');
     await expect(page.getByLabel('Component', { exact: true }).first()).toHaveValue('GPU');
     await expect(page.getByLabel('Average draw (W)')).toHaveValue('27.5');
     await page.route('**/assets/factory-3d*.js', (route) => route.abort());
     await page.goto(local + '/preview/#homelab');
     await expect(page.locator('#homelab-heading')).toHaveText('My workshop.');
-    await expect(page.locator('.lab-views label').first()).toHaveText('Self-hosted');
+    await expect(page.locator('.lab-tab-name').first()).toHaveText('Self-hosted');
     await expect(page.locator('.lab-views [value="unraid"]')).toHaveAttribute('data-caption', 'Card <test> · Processor');
     await expect(page.locator('.lab-services li').first()).toContainText('Uptime Kuma');
-    await expect(page.locator('.lab-services img')).toHaveCount(1);
-    expect((await request.get(base + '/licenses/uptime-kuma-MIT.txt')).status()).toBe(200);
+    await expect(page.locator('.service-total')).toHaveText('2');
+    await expect(page.locator('.lab-services .line-purpose').first()).toHaveText('Monitoring');
+    await expect(page.locator('.service-toggle')).toHaveCount(0);
     await expect(page.locator('.lab-services li').last()).toContainText('Sample');
     await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
     await expect(page.locator('.lab-services')).toBeHidden();
@@ -459,11 +509,10 @@ test('homelab editor saves station text, logos, components and measured draw', a
     await page.getByLabel('Service name').fill('Local app');
     await save();
     const { data } = await state();
-    expect(data.homelab.services.items).toEqual([{ name: 'Local app', purpose: 'Storage', logo: '' }]);
+    expect(data.homelab.services.items).toEqual([{ name: 'Local app', purpose: 'Storage' }]);
     expect((await request.get(base + '/media/services/uptime-kuma.svg')).status()).toBe(404);
     expect((await request.get(base + '/licenses/uptime-kuma-MIT.txt')).status()).toBe(404);
-    expect((await request.get(local + '/logos/uptime-kuma.svg')).status()).toBe(200);
-    expect((await request.get(local + '/logos/unknown.svg')).status()).toBe(404);
+    expect((await request.get(local + '/logos/uptime-kuma.svg')).status()).toBe(404);
     expect(data.homelab.unraid.parts).toEqual(draft.homelab.unraid.parts);
   } finally {
     expect((await submit(initial.data, (await state()).version)).ok()).toBe(true);

@@ -4,7 +4,6 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readContent, uploadDir, validate } from './content.js';
 import { render } from './render.js';
-import { logos, usedLogos } from './service-logos.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 export const output = join(root, 'dist');
@@ -97,16 +96,6 @@ export async function build(input) {
     for (const folder of ['assets/vendor', 'media', 'licenses'])
       await mkdir(join(next, folder), { recursive: true });
     for (const f of staticFiles) await copyFile(join(root, f), join(next, f));
-    const ids = usedLogos(data.homelab.services.items);
-    if (ids.length) await mkdir(join(next, 'media/services'));
-    const notices = new Set();
-    for (const id of ids) {
-      const path = `media/services/${id}.svg`;
-      await copyFile(join(root, path), join(next, path));
-      const notice = logos[id].license.file;
-      if (notice) notices.add(notice);
-    }
-    for (const file of notices) await copyFile(join(root, 'licenses', file), join(next, 'licenses', file));
     for (const asset of versionedAssets) {
       let content = await readFile(join(root, asset.path), 'utf8');
       for (const [specifier, dep] of asset.refs) {
@@ -124,7 +113,7 @@ export async function build(input) {
     await writeFile(join(next, 'index.html'), rewriteHtml(render(template, data), manifest));
     for (const page of ['impressum.html', 'datenschutz.html']) {
       const html = await readFile(join(root, 'content', page), 'utf8');
-      await writeFile(join(next, page), rewriteHtml(render(html, data), manifest));
+      await writeFile(join(next, page), rewriteHtml(html, manifest));
     }
     // Docker's Nginx worker can have a different uid from the build user.
     if (process.platform !== 'win32') {

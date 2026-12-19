@@ -1,5 +1,4 @@
-import { systems } from './content.js';
-import { logos, usedLogos } from './service-logos.js';
+import { servicePreviewSize, systems } from './content.js';
 
 const escapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (text) => text.replace(/[&<>"']/g, (char) => escapeMap[char]);
@@ -54,38 +53,30 @@ function skill(s) {
 }
 
 function labTabs(lab) {
-  const views = lab.services.items.length ? ['services', ...systems] : systems;
+  const count = lab.services.items.length;
+  const views = count ? ['services', ...systems] : systems;
   return views.map((id, i) => {
     const { tab, title, caption } = lab[id];
+    const total = id === 'services' ? `<span class="service-total" aria-hidden="true">${count}</span>` : '';
     return `<label><input class="sr-only" type="radio" name="lab-view" value="${id}"${i === 0 ? ' checked' : ''}
-      data-title="${escape(title)}" data-caption="${escape(caption)}">${escape(tab)}</label>`;
+      data-title="${escape(title)}" data-caption="${escape(caption)}">
+      <span class="lab-tab-name">${escape(tab)}</span>${total}</label>`;
   }).join('\n');
 }
 
 function serviceList({ tab, items }) {
   if (!items.length) return '';
-  const rows = items.map(({ name, purpose, logo }) => {
-    const icon = logo ? `<img width="32" height="32" alt="" src="./media/services/${logo}.svg">` : '';
-    return `<li>${icon}<strong>${escape(name)}</strong><span>${escape(purpose)}</span></li>`;
-  });
-  const credits = items.some((item) => item.logo)
-    ? '<a href="./impressum.html#service-logos">Logo credits</a>' : '';
+  const rows = items.map(({ name, purpose }, i) =>
+    `<li><span class="line-number" aria-hidden="true">${number(i)}</span>
+      <strong>${escape(name)}</strong><span class="line-purpose">${escape(purpose)}</span></li>`,
+  );
+  const toggle = items.length > servicePreviewSize
+    ? `<button type="button" class="service-toggle" aria-controls="service-list" aria-expanded="false"
+        data-limit="${servicePreviewSize}" hidden>Show all ${items.length} services</button>`
+    : '';
   return `<div class="lab-services" data-system="services">
-    <ul aria-label="${escape(tab)}">${rows.join('\n')}</ul>${credits}
+    <ol id="service-list" role="list" aria-label="${escape(tab)}">${rows.join('\n')}</ol>${toggle}
   </div>`;
-}
-
-function serviceCredits(items) {
-  const ids = usedLogos(items);
-  if (!ids.length) return '';
-  const credits = ids.map((id) => {
-    const { name, author, source, license, notice } = logos[id];
-    return `<li><a href="${source}">${name} logo</a> by ${author} ·
-      <a href="${license.href ?? './licenses/' + license.file}">${license.label}</a>${notice ? '. ' + notice : ''}</li>`;
-  });
-  return `<h2 id="service-logos">Homelab logo credits</h2>
-    <p>These unmodified logos identify software I use in my personal homelab. All trademarks belong to their respective owners. No third-party endorsement is implied.</p>
-    <ul>${credits.join('\n')}</ul>`;
 }
 
 function hardware(lab) {
@@ -122,7 +113,6 @@ export function render(template, data) {
     labTabs: labTabs(lab),
     homelab: serviceList(lab.services) + hardware(lab),
     rackTitle: escape(lab.unraid.title),
-    serviceCredits: serviceCredits(lab.services.items),
   };
   return template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
 }

@@ -63,7 +63,7 @@ test('one shared service list, camera text and hardware use escaped editor field
     { name: 'Real <item>', purpose: 'A & B', logo: '', host: 'local-address' },
     { name: 'Jellyfin', purpose: 'Media library', logo: 'jellyfin' },
   ];
-  const markup = () => render('{{labHeading}}{{labTabs}}{{homelab}}{{serviceCredits}}', validate(data));
+  const markup = () => render('{{labHeading}}{{labTabs}}{{homelab}}', validate(data));
   const html = markup();
   assert.match(html, /My <span>&lt;lab&gt;<\/span>/);
   assert.match(html, /data-title="Rack &lt;test&gt;" data-caption="CPU &amp; &quot;memory&quot;"/);
@@ -73,18 +73,34 @@ test('one shared service list, camera text and hardware use escaped editor field
   assert.equal(html.match(/Energy use/g).length, 2);
   assert.equal(html.match(/data-system="services"/g).length, 1);
   assert.match(html, /value="services" checked/);
-  assert.match(html, /src="\.\/media\/services\/jellyfin.svg"/);
-  assert.match(html, /CC BY-SA 4.0/);
+  assert.match(html, /class="service-total" aria-hidden="true">2</);
+  assert.match(html, /class="line-number" aria-hidden="true">02</);
+  assert.deepEqual(validate(data).homelab.services.items[1], { name: 'Jellyfin', purpose: 'Media library' });
+  assert.doesNotMatch(html, /<img|service-toggle/);
   assert.match(html, /Real &lt;item&gt;/);
   assert.match(html, /A &amp; B/);
   assert.doesNotMatch(html, /Host-specific|local-address|<item>|<test>|lab-units|overview/);
-  data.homelab.services.items.pop();
-  assert.doesNotMatch(markup(), /service-logos|logo credits|<img/i);
   data.homelab.services.items = [];
   truenas.watts = null;
-  assert.doesNotMatch(markup(), /Running Services/);
+  assert.doesNotMatch(markup(), /Running Services|service-toggle|service-list|service-total/);
   assert.match(markup(), /value="unraid" checked/);
   assert.match(markup(), /Not measured yet/);
+});
+
+test('only lists longer than eight get an expander and the count follows the content', async () => {
+  const data = await readContent();
+  const items = [];
+  data.homelab.services.items = items;
+  const markup = () => render('{{labTabs}}{{homelab}}', validate(data));
+  for (let i = 1; i <= 100; i++) {
+    items.push({ name: 'App ' + i, purpose: 'For testing' });
+    if (i === 8) assert.doesNotMatch(markup(), /service-toggle/);
+    if (i === 9) assert.match(markup(), /data-limit="8" hidden>Show all 9 services/);
+  }
+  assert.match(markup(), /Show all 100 services/);
+  assert.match(markup(), /class="line-number" aria-hidden="true">100</);
+  items.push({ name: 'Too many', purpose: 'For testing' });
+  assert.throws(() => validate(data), /up to 100 services/);
 });
 
 test('invalid homelab drafts fail before building', async () => {
@@ -94,12 +110,12 @@ test('invalid homelab drafts fail before building', async () => {
     assert.throws(() => validate(data), InputError);
   }
   data.homelab.unraid.watts = null;
-  const service = { name: 'Jellyfin', purpose: 'Media', logo: 'jellyfin' };
-  for (const logo of ['../test', 'https://example.org/a.svg', 'constructor', 'kimai', true, null]) {
-    data.homelab.services.items = [{ ...service, logo }];
+  const service = { name: 'Jellyfin', purpose: 'Media' };
+  for (const invalid of [{ name: ' ' }, { name: 'x'.repeat(49) }, { purpose: '' }, { purpose: 'x'.repeat(97) }]) {
+    data.homelab.services.items = [{ ...service, ...invalid }];
     assert.throws(() => validate(data), InputError);
   }
-  data.homelab.services.items = [service, { ...service, name: 'jellyfin ', logo: '' }];
+  data.homelab.services.items = [service, { ...service, name: 'jellyfin ' }];
   assert.throws(() => validate(data), /already listed/);
   data.homelab.services.items = [];
   for (const parts of [[], [null], [{ label: 'CPU', value: ' ' }]]) {

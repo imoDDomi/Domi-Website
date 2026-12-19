@@ -12,4 +12,4 @@ With Node.js 22.14+ run `npm ci`, then `npm run dev` for the [local site](http:/
 
 [Editing, tests and deployment](docs/DEPLOYMENT.md) · [Privacy checks](docs/PRIVACY.md) · [Asset credits](docs/CREDITS.md)
 
-[MIT](LICENSE) covers the original code. Personal content, images and [service logos](docs/CREDITS.md#homelab-logos) have separate terms.
+[MIT](LICENSE) covers the original code. Personal content, images and [third-party assets](docs/CREDITS.md) have separate terms.

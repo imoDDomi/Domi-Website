@@ -9,38 +9,87 @@
     "items": [
       {
         "name": "Stonkarr",
-        "purpose": "My tool for daily market briefings",
-        "logo": "stonkarr"
+        "purpose": "My daily market briefing tool"
       },
       {
-        "name": "Syncthing",
-        "purpose": "File sync across devices",
-        "logo": "syncthing"
+        "name": "Home Assistant",
+        "purpose": "Smart home control"
+      },
+      {
+        "name": "Node-RED",
+        "purpose": "Visual automation flows"
+      },
+      {
+        "name": "Grafana",
+        "purpose": "Dashboards for system metrics"
       },
       {
         "name": "Tailscale",
-        "purpose": "Remote access to my homelab",
-        "logo": "tailscale"
+        "purpose": "Remote access to my lab"
       },
       {
         "name": "WireGuard",
-        "purpose": "Encrypted VPN tunnels",
-        "logo": "wireguard"
+        "purpose": "Encrypted VPN tunnels"
+      },
+      {
+        "name": "Syncthing",
+        "purpose": "File sync across devices"
       },
       {
         "name": "Jellyfin",
-        "purpose": "Streaming my media library",
-        "logo": "jellyfin"
+        "purpose": "Streaming my media library"
+      },
+      {
+        "name": "Immich",
+        "purpose": "Photo and video library"
       },
       {
         "name": "Kimai",
-        "purpose": "Time tracking for projects",
-        "logo": "kimai"
+        "purpose": "Project time tracking"
+      },
+      {
+        "name": "Uptime Kuma",
+        "purpose": "Service availability checks"
+      },
+      {
+        "name": "Speedtest Tracker",
+        "purpose": "Internet speed history"
+      },
+      {
+        "name": "NGINX",
+        "purpose": "Static website hosting"
+      },
+      {
+        "name": "Nginx Proxy Manager",
+        "purpose": "Reverse proxies and TLS"
+      },
+      {
+        "name": "PostgreSQL",
+        "purpose": "Relational data storage"
+      },
+      {
+        "name": "MariaDB",
+        "purpose": "SQL databases for apps"
+      },
+      {
+        "name": "InfluxDB",
+        "purpose": "Time series storage"
+      },
+      {
+        "name": "Redis",
+        "purpose": "In-memory caching"
+      },
+      {
+        "name": "Matter Server",
+        "purpose": "Matter device integration"
+      },
+      {
+        "name": "Radicale",
+        "purpose": "Calendar and contact sync"
       },
       {
         "name": "Firefox Browser",
-        "purpose": "Web browsing in a container",
-        "logo": "firefox"
+        "purpose": "Browsing in a container"
       }
     ]
   },

@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { logos } from './service-logos.js';
 
 export const contentFile = new URL('../content/portfolio.json', import.meta.url);
 export const homelabFile = new URL('../content/homelab.json', import.meta.url);
@@ -78,6 +77,8 @@ function labView(view, id) {
   };
 }
 
+export const servicePreviewSize = 8;
+
 function services(view) {
   if (!Array.isArray(view?.items) || view.items.length > 100)
     throw new InputError('Keep up to 100 services in the shared list.');
@@ -85,12 +86,9 @@ function services(view) {
   const items = view.items.map((item, i) => {
     const name = field(item?.name, `service name at row ${i + 1}`, 48);
     const purpose = field(item.purpose, `service description at row ${i + 1}`, 96);
-    const logo = option(item.logo, 'service logo', ['', ...Object.keys(logos)]);
-    if (logo && name !== logos[logo].name)
-      throw new InputError(`Use the official name for the logo at row ${i + 1} or choose text only.`);
     if (seen.has(name.toLowerCase())) throw new InputError(`Service at row ${i + 1} is already listed.`);
     seen.add(name.toLowerCase());
-    return { name, purpose, logo };
+    return { name, purpose };
   });
   return { ...labView(view, 'services'), items };
 }

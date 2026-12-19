@@ -178,11 +178,7 @@ form input[type='number'] { max-width: 154px; }
 .inventory-row label { font-size: 13px; color: var(--subtle); min-width: 0; }
 .inventory-row :is(input, textarea, select) { padding: 8px; font-size: 14px; height: 40px; }
 .inventory-row textarea { min-height: 70px; }
-.inventory-row:has(.service-identity) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.38fr) auto; }
-.service-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 8px; }
-.service-identity img { width: 28px; height: 28px; object-fit: contain; margin-bottom: 6px; }
-.service-identity label { grid-column: 2; }
-.service-identity:has(img[hidden]) label { grid-column: 1 / -1; }
+.inventory-row.service-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.38fr) auto; }
 .inventory-actions {
   margin-top: 28px;
   display: flex;
@@ -204,7 +200,7 @@ form input[type='number'] { max-width: 154px; }
   :root { scroll-padding-top: 160px; }
 }
 @media (max-width: 960px) {
-  .inventory-row, .inventory-row:has(.service-identity) { grid-template-columns: 1fr 1.2fr; }
+  .inventory-row, .inventory-row.service-row { grid-template-columns: 1fr 1.2fr; }
   .inventory-actions { grid-area: 2 / 2; justify-self: end; margin-top: 0; }
 }
 @media (max-width: 720px) {
@@ -230,7 +226,7 @@ form input[type='number'] { max-width: 154px; }
 }
 @media (max-width: 540px) {
   .lab-heading { grid-template-columns: 1fr; }
-  .inventory-row, .inventory-row:has(.service-identity) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .inventory-row, .inventory-row.service-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .inventory-actions { grid-area: auto; }
   .inventory-row :is(input, textarea, select) { font-size: 16px; }
   .inventory-actions button { width: 36px; height: 38px; }

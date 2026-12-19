@@ -21,7 +21,7 @@ if (!response.ok) {
   message('Could not load the portfolio. Check the terminal and reload.', true);
   throw new Error('Editor unavailable');
 }
-const { data, token, serviceLogos, version: initial } = await response.json();
+const { data, token, servicePreviewSize, version: initial } = await response.json();
 let version = initial;
 const entries = () => section === 'homelab' ? labViews : data[section];
 const current = () => entries()[index];
@@ -58,7 +58,7 @@ function field(key, title, options = {}) {
   const control = element(options.choices ? 'select' : options.multiline ? 'textarea' : 'input');
   control.name = options.name ?? key;
   if (options.choices) {
-    options.choices.forEach((value) => control.append(new Option(options.labels?.[value] ?? value, value)));
+    options.choices.forEach((value) => control.append(new Option(value, value)));
   } else {
     if (!options.multiline) control.type = options.type || 'text';
     control.maxLength = options.max || 72;
@@ -75,31 +75,6 @@ function field(key, title, options = {}) {
   label.append(control);
   (options.parent ?? form).append(label);
   return control;
-}
-
-function serviceFields(row, item, i) {
-  const identity = element('div');
-  identity.className = 'service-identity';
-  const icon = element('img');
-  icon.alt = '';
-  identity.append(icon);
-  row.append(identity);
-  const picker = field('logo', 'Service and logo', {
-    item, parent: identity, name: 'logo-' + i, optional: true,
-    choices: ['', ...Object.keys(serviceLogos)], labels: { '': 'Text only', ...serviceLogos },
-  });
-  const name = field('name', 'Service name', { item, parent: identity, name: 'name-' + i, max: 48 });
-  function sync() {
-    icon.hidden = !item.logo;
-    name.parentElement.hidden = name.disabled = !!item.logo;
-    if (item.logo) {
-      icon.src = '/logos/' + item.logo + '.svg';
-      item.name = name.value = serviceLogos[item.logo];
-    }
-  }
-  picker.addEventListener('input', sync);
-  sync();
-  field('purpose', 'Purpose', { item, parent: row, name: 'detail-' + i, max: 96 });
 }
 
 function labFields() {
@@ -126,7 +101,10 @@ function labFields() {
   field('title', 'Camera title', { item: system, parent: heading, max: 60 });
   field('caption', 'Camera caption', { item: system, max: 160, multiline: true });
   if (software) {
-    form.append(element('p', 'Choose a reviewed logo to use its official name and credits, or select Text only. List each service once. Keep hostnames, ports and credentials private. An empty list hides this tab.'));
+    form.append(element('p',
+      `Visitors see the first ${servicePreviewSize} services by default. Use the arrows to reorder them. ` +
+      'List each service once. Keep hostnames, ports and credentials private. An empty list hides this tab.',
+    ));
   } else if (id !== 'desktop') {
     const watts = field('watts', 'Average draw (W)', {
       item: system, type: 'number', optional: true,
@@ -158,8 +136,12 @@ function labFields() {
     const name = kind + ' ' + (i + 1);
     row.setAttribute('role', 'group');
     row.setAttribute('aria-label', name);
-    if (software) serviceFields(row, item, i);
-    else {
+    if (software) {
+      if (i === servicePreviewSize) form.append(element('strong', 'Shown when visitors expand the list'));
+      row.classList.add('service-row');
+      field('name', 'Service name ' + (i + 1), { item, parent: row, name: 'name-' + i, max: 48 });
+      field('purpose', 'Purpose', { item, parent: row, name: 'detail-' + i, max: 96 });
+    } else {
       field('label', 'Component', { item, parent: row, name: 'name-' + i, max: 24 });
       field('value', 'Specification', { item, parent: row, name: 'detail-' + i, max: 180, multiline: true });
     }
@@ -193,7 +175,7 @@ function labFields() {
   add.type = 'button';
   add.disabled = rows.length >= 100;
   add.onclick = () => {
-    rows.push(software ? { name: '', purpose: '', logo: '' } : { label: '', value: '' });
+    rows.push(software ? { name: '', purpose: '' } : { label: '', value: '' });
     refresh(rows.length - 1);
   };
   form.append(add);

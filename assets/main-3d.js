@@ -295,6 +295,45 @@ $('.lab-views').addEventListener('change', () => {
   measureScroll();
   focusStation(4);
 });
+
+// Keep the full list readable when scripts are unavailable.
+const serviceToggle = $('.service-toggle');
+if (serviceToggle) {
+  const extra = all('#service-list li').slice(Number(serviceToggle.dataset.limit));
+  const showAll = serviceToggle.textContent;
+  const section = $('#homelab');
+
+  function displayServices(expanded) {
+    for (const row of extra) row.hidden = !expanded;
+    serviceToggle.setAttribute('aria-expanded', String(expanded));
+    serviceToggle.textContent = expanded ? 'Show fewer services' : showAll;
+  }
+
+  displayServices(false);
+  serviceToggle.hidden = false;
+  serviceToggle.addEventListener('click', (event) => {
+    stopTour();
+    const expand = serviceToggle.getAttribute('aria-expanded') !== 'true';
+    displayServices(expand);
+    const top = section.offsetTop;
+    if (expand) {
+      // Reveal the next row below the fixed stage, keeping the camera at the lab.
+      const gap = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+      const delta = Math.max(0, extra[0].getBoundingClientRect().top - gap);
+      const limit = top + Math.max(0, section.offsetHeight - innerHeight);
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+      scrollTo({ top: Math.max(scrollY, Math.min(scrollY + delta, limit)), behavior });
+      if (event.detail === 0) {
+        extra[0].tabIndex = -1;
+        extra[0].focus({ preventScroll: true });
+      }
+    } else {
+      scrollTo({ top, behavior: 'instant' });
+    }
+    measureScroll();
+  });
+}
+
 driveCycle.addEventListener('click', () => {
   stopTour();
   loadDrive = !loadDrive;
