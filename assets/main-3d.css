@@ -1298,6 +1298,13 @@ a:focus-visible,
   text-underline-offset: 3px;
 }
 .lab-services a:hover { color: var(--green); }
+.lab-services ul:has(li:nth-child(7)) li {
+  padding-block: 8px;
+  line-height: 1.3;
+}
+@media (max-width: 900px), (max-height: 800px) {
+  .lab-services ul:has(li:nth-child(7)) li { padding-block: 4px; }
+}
 .lab-views:has(:checked) + .lab-specs [data-system] { display: none; }
 .lab-views:has([value="services"]:checked) + .lab-specs [data-system="services"],
 .lab-views:has([value="unraid"]:checked) + .lab-specs [data-system="unraid"],

@@ -18,6 +18,16 @@
         "logo": "syncthing"
       },
       {
+        "name": "Tailscale",
+        "purpose": "Remote access to my homelab",
+        "logo": "tailscale"
+      },
+      {
+        "name": "WireGuard",
+        "purpose": "Encrypted VPN tunnels",
+        "logo": "wireguard"
+      },
+      {
         "name": "Jellyfin",
         "purpose": "Streaming my media library",
         "logo": "jellyfin"

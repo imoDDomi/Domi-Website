@@ -84,6 +84,8 @@ test('build ships only selected service logos and their matching credits and lic
     lab.services.items = [
       { name: 'Syncthing', purpose: 'Sync', logo: 'syncthing' },
       { name: 'Kimai', purpose: 'Time', logo: 'kimai' },
+      { name: 'Tailscale', purpose: 'Private access', logo: 'tailscale' },
+      { name: 'WireGuard', purpose: 'VPN', logo: 'wireguard' },
     ];
     await writeFile(path, JSON.stringify(lab));
   });
@@ -92,11 +94,22 @@ test('build ships only selected service logos and their matching credits and lic
     assert.match(credits, /Syncthing logo/);
     assert.match(credits, /Kimai logo/);
     assert.match(credits, /CC BY-SA 4.0/);
-    assert.doesNotMatch(credits, /Firefox|Stonkarr|Jellyfin|{{serviceCredits}}/);
-    for (const path of ['media/services/syncthing.svg', 'media/services/kimai.svg', 'licenses/MPL-2.0.txt']) {
+    assert.match(credits, /Tailscale is a registered trademark of Tailscale Inc\./);
+    assert.match(credits, /WireGuard is a registered trademark of Jason A\. Donenfeld/);
+    assert.match(credits, /href="\.\/licenses\/tailscale-BSD-3-Clause.txt"/);
+    assert.match(credits, /href="\.\/licenses\/wireguard-MIT.txt"/);
+    assert.doesNotMatch(credits, /Firefox|Stonkarr|Jellyfin|Uptime Kuma|{{serviceCredits}}/);
+    for (const path of [
+      'media/services/syncthing.svg', 'media/services/kimai.svg', 'licenses/MPL-2.0.txt',
+      'media/services/tailscale.svg', 'licenses/tailscale-BSD-3-Clause.txt',
+      'media/services/wireguard.svg', 'licenses/wireguard-MIT.txt',
+    ]) {
       assert.deepEqual(await readFile(join(output, path)), await readFile(join(sandbox, path)));
     }
-    for (const path of ['media/services/stonkarr.svg', 'licenses/stonkarr-MIT.txt']) {
+    for (const path of [
+      'media/services/stonkarr.svg', 'licenses/stonkarr-MIT.txt',
+      'media/services/uptime-kuma.svg', 'licenses/uptime-kuma-MIT.txt',
+    ]) {
       await assert.rejects(() => stat(join(output, path)), { code: 'ENOENT' });
     }
   } finally {

@@ -35,6 +35,26 @@ export const logos = {
     source: 'https://github.com/syncthing/syncthing/blob/main/assets/logo-only.svg',
     license: mpl,
   },
+  tailscale: {
+    name: 'Tailscale',
+    author: 'Tailscale Inc. and contributors',
+    source: 'https://github.com/tailscale/tailscale/blob/6f3a7a0da92249fbf42880a18bb4649567fda9cb/client/systray/tailscale.svg',
+    license: { label: 'Client license (BSD 3-Clause)', file: 'tailscale-BSD-3-Clause.txt' },
+    notice: 'Tailscale is a registered trademark of Tailscale Inc.',
+  },
+  'uptime-kuma': {
+    name: 'Uptime Kuma',
+    author: 'Louis Lam and contributors',
+    source: 'https://github.com/louislam/uptime-kuma/blob/40e3957cdcfda5ae4e32750d8f723bfa664123d3/public/icon.svg',
+    license: { label: 'App license (MIT)', file: 'uptime-kuma-MIT.txt' },
+  },
+  wireguard: {
+    name: 'WireGuard',
+    author: 'WireGuard LLC',
+    source: 'https://github.com/WireGuard/wireguard-windows/blob/6ece77bc487c8aa697e3c092197621c4f3e5ccb8/ui/icon/wireguard.svg',
+    license: { label: 'Client license (MIT)', file: 'wireguard-MIT.txt' },
+    notice: 'WireGuard is a registered trademark of Jason A. Donenfeld.',
+  },
 };
 
 export function usedLogos(items) {

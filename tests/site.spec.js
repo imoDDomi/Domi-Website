@@ -422,8 +422,8 @@ test('homelab editor saves station text, logos, components and measured draw', a
     await choose('Running Services');
     await audit(page);
     await page.getByRole('button', { name: '+ Add service' }).click();
-    await last.getByLabel('Service and logo').selectOption('syncthing');
-    await expect(last.locator('img')).toHaveAttribute('src', '/logos/syncthing.svg');
+    await last.getByLabel('Service and logo').selectOption('uptime-kuma');
+    await expect(last.locator('img')).toHaveAttribute('src', '/logos/uptime-kuma.svg');
     await expect(last.getByLabel('Service name')).toBeHidden();
     await last.getByLabel('Purpose').fill('Monitoring');
     await page.getByRole('button', { name: 'Move service 2 up' }).click();
@@ -431,7 +431,7 @@ test('homelab editor saves station text, logos, components and measured draw', a
     expect((await submit(before.data, before.version)).status()).toBe(409);
     expect(await readFile(join(sandbox, 'content/portfolio.json'), 'utf8')).toBe(original);
     await edit();
-    await expect(page.getByLabel('Service and logo').first()).toHaveValue('syncthing');
+    await expect(page.getByLabel('Service and logo').first()).toHaveValue('uptime-kuma');
     await choose('Unraid');
     await expect(page.getByLabel('Component', { exact: true }).first()).toHaveValue('GPU');
     await expect(page.getByLabel('Average draw (W)')).toHaveValue('27.5');
@@ -440,8 +440,9 @@ test('homelab editor saves station text, logos, components and measured draw', a
     await expect(page.locator('#homelab-heading')).toHaveText('My workshop.');
     await expect(page.locator('.lab-views label').first()).toHaveText('Self-hosted');
     await expect(page.locator('.lab-views [value="unraid"]')).toHaveAttribute('data-caption', 'Card <test> · Processor');
-    await expect(page.locator('.lab-services li').first()).toContainText('Syncthing');
+    await expect(page.locator('.lab-services li').first()).toContainText('Uptime Kuma');
     await expect(page.locator('.lab-services img')).toHaveCount(1);
+    expect((await request.get(base + '/licenses/uptime-kuma-MIT.txt')).status()).toBe(200);
     await expect(page.locator('.lab-services li').last()).toContainText('Sample');
     await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
     await expect(page.locator('.lab-services')).toBeHidden();
@@ -459,8 +460,9 @@ test('homelab editor saves station text, logos, components and measured draw', a
     await save();
     const { data } = await state();
     expect(data.homelab.services.items).toEqual([{ name: 'Local app', purpose: 'Storage', logo: '' }]);
-    expect((await request.get(base + '/media/services/syncthing.svg')).status()).toBe(404);
-    expect((await request.get(local + '/logos/syncthing.svg')).status()).toBe(200);
+    expect((await request.get(base + '/media/services/uptime-kuma.svg')).status()).toBe(404);
+    expect((await request.get(base + '/licenses/uptime-kuma-MIT.txt')).status()).toBe(404);
+    expect((await request.get(local + '/logos/uptime-kuma.svg')).status()).toBe(200);
     expect((await request.get(local + '/logos/unknown.svg')).status()).toBe(404);
     expect(data.homelab.unraid.parts).toEqual(draft.homelab.unraid.parts);
   } finally {
