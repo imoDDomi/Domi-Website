@@ -38,6 +38,8 @@ test('build outputs content-hashed CSS/JS assets and rewrites HTML and ESM refer
     assert.ok(indexHtml.includes('./' + manifest['assets/main-3d.js']));
     assert.ok(!indexHtml.includes('./assets/main-3d.css'));
     assert.ok(!indexHtml.includes('./assets/main-3d.js'));
+    assert.match(indexHtml, /id="homelab"/);
+    for (const suffix of ['', '-light']) await stat(join(output, 'media/homelab' + suffix + '.webp'));
 
     for (const page of ['impressum.html', 'datenschutz.html']) {
       const html = await readFile(join(output, page), 'utf8');
@@ -53,6 +55,7 @@ test('build outputs content-hashed CSS/JS assets and rewrites HTML and ESM refer
     for (const dep of [
       'assets/vendor/three.module.min.js',
       'assets/pbr-3d.js',
+      'assets/homelab-3d.js',
       'assets/motion.js',
       'assets/render-quality.js',
     ]) {
@@ -60,7 +63,40 @@ test('build outputs content-hashed CSS/JS assets and rewrites HTML and ESM refer
     }
     assert.ok(!factoryJs.includes("'./pbr-3d.js'"));
     assert.ok(!factoryJs.includes("'./motion.js'"));
+    const lab = await readFile(join(output, manifest['assets/homelab-3d.js']), 'utf8');
+    assert.ok(lab.includes('./' + manifest['assets/homelab-hardware.js'].slice('assets/'.length)));
+    assert.ok(!lab.includes("'./homelab-hardware.js'"));
+    for (const id of ['unraid', 'truenas', 'desktop']) {
+      assert.ok(indexHtml.includes(`class="lab-parts" data-system="${id}"`));
+    }
+    assert.equal(indexHtml.match(/class="lab-energy"/g).length, 2);
+    await assert.rejects(() => stat(join(output, 'content', 'homelab.json')), { code: 'ENOENT' });
     assert.ok(!factoryJs.includes("'./render-quality.js'"));
+  } finally {
+    await rm(sandbox, { recursive: true, force: true });
+  }
+});
+
+test('build publishes the entire numbered list without service artwork, including for old drafts', async () => {
+  const { sandbox, output } = await isolatedBuild(async (root) => {
+    const path = join(root, 'content/homelab.json');
+    const lab = JSON.parse(await readFile(path));
+    lab.services.items = Array.from({ length: 9 }, (_, i) => ({
+      name: 'Sync ' + i, purpose: 'File sync', logo: 'syncthing',
+    }));
+    await writeFile(path, JSON.stringify(lab));
+  });
+  try {
+    const page = await readFile(join(output, 'index.html'), 'utf8');
+    assert.match(page, /Show all 9 services/);
+    assert.match(page, /<strong>Sync 8<\/strong>/);
+    assert.doesNotMatch(page, /media\/services|syncthing|Logo credits/);
+    await assert.rejects(() => stat(join(output, 'media/services')), { code: 'ENOENT' });
+    const credits = await readFile(join(output, 'impressum.html'), 'utf8');
+    assert.doesNotMatch(credits, /service-logos|{{serviceCredits}}/);
+    for (const path of ['licenses/three-MIT.txt', 'licenses/jetbrains-mono-OFL.txt', 'licenses/manrope-OFL.txt']) {
+      assert.deepEqual(await readFile(join(output, path)), await readFile(join(sandbox, path)));
+    }
   } finally {
     await rm(sandbox, { recursive: true, force: true });
   }

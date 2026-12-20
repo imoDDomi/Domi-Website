@@ -94,7 +94,7 @@ button:disabled {
   background: var(--panel);
   min-height: 48px;
 }
-#add {
+#add, #add-row {
   margin-top: 16px;
   width: 100%;
   border-style: dashed;
@@ -153,6 +153,56 @@ form img {
 #delete {
   margin-left: auto;
 }
+[hidden] { display: none !important; }
+.lab-heading {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+}
+form details {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+form summary { cursor: pointer; color: var(--accent); }
+form details label { margin-top: 12px; }
+textarea[name='caption'] { min-height: 74px; }
+form input[type='number'] { max-width: 154px; }
+.inventory-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr) auto;
+  align-items: start;
+  gap: 7px 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.inventory-row label { font-size: 13px; color: var(--subtle); min-width: 0; }
+.inventory-row :is(input, textarea, select) { padding: 8px; font-size: 14px; height: 40px; }
+.inventory-row textarea { min-height: 70px; }
+.inventory-row.service-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.38fr) auto; }
+.inventory-actions {
+  margin-top: 28px;
+  display: flex;
+  gap: 4px;
+}
+.inventory-actions button {
+  width: 32px;
+  height: 36px;
+  font: 18px var(--sans);
+  padding: 0;
+}
+.inventory-actions button:last-child { color: #ffa295; }
+#add-row { margin-top: 0; }
+@media (min-width: 721px) {
+  header, aside { position: sticky; background: var(--bg); }
+  header { top: 0; z-index: 2; }
+  #message { top: 84px; }
+  aside { top: 154px; align-self: start; }
+  :root { scroll-padding-top: 160px; }
+}
+@media (max-width: 960px) {
+  .inventory-row, .inventory-row.service-row { grid-template-columns: 1fr 1.2fr; }
+  .inventory-actions { grid-area: 2 / 2; justify-self: end; margin-top: 0; }
+}
 @media (max-width: 720px) {
   body {
     padding-inline: 16px;
@@ -173,4 +223,11 @@ form img {
   #edit {
     min-width: 0;
   }
+}
+@media (max-width: 540px) {
+  .lab-heading { grid-template-columns: 1fr; }
+  .inventory-row, .inventory-row.service-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .inventory-actions { grid-area: auto; }
+  .inventory-row :is(input, textarea, select) { font-size: 16px; }
+  .inventory-actions button { width: 36px; height: 38px; }
 }

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
@@ -92,6 +92,9 @@ test('local assets, no tracking, navigation, both themes, legal notices and alwa
 
 test('project keyboard controls wrap, with private work kept abstract', async ({ page }) => {
   await page.goto(base + '/#projects');
+  // Wait for the initial fragment navigation before sending arrow keys.
+  await expect(page.locator('html')).toHaveAttribute('data-station', 'projects');
+  await expect(page.locator('.project:visible')).toHaveId('project-1');
   await page.locator('.tabs button').first().focus();
   for (let i = 1; i <= 5; i++) {
     await page.keyboard.press('ArrowRight');
@@ -119,6 +122,14 @@ test('no JavaScript still exposes all content and contact links', async ({ brows
   await page.goto(base);
   await expect(page.locator('.project:visible')).toHaveCount(5);
   await expect(page.locator('.skill:visible')).toHaveCount(12);
+  for (const name of ['unraid', 'truenas', 'desktop', 'services']) {
+    await page.locator('.lab-views label:has(input[value="' + name + '"])').click();
+    await expect(page.locator('.lab-specs [data-system]:visible')).toHaveAttribute('data-system', name);
+  }
+  const { homelab } = await readContent();
+  await expect(page.locator('.lab-services li:visible')).toHaveCount(homelab.services.items.length);
+  await expect(page.locator('.service-toggle')).toBeHidden();
+  await expect(page.locator('.lab-footer')).toBeHidden();
   await expect(page.locator('nav')).toBeVisible();
   await expect(page.locator('a[href^="mailto:"]')).toBeVisible();
   await expect(page.locator('.model img')).toBeVisible();
@@ -168,7 +179,7 @@ test('mobile menu, touch, swipe and short viewports', async ({ browser, browserN
   ]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
-    for (const id of ['home', 'projects', 'about', 'skills', 'contact']) {
+    for (const id of ['home', 'projects', 'about', 'skills', 'homelab', 'contact']) {
       const result = await page.evaluate(async (id) => {
         const el = document.getElementById(id);
         el.scrollIntoView({ behavior: 'instant' });
@@ -240,6 +251,8 @@ test('public server excludes editor and data, local editor rejects foreign reque
     '/api/content',
     '/scripts/admin.js',
     '/content/portfolio.json',
+    '/content/homelab.json',
+    '/homelab.json',
     '/.git/config',
     '/package.json',
   ]) {
@@ -334,6 +347,178 @@ test('editor persists CV, levels, project, upload and removal in an isolated bui
   expect((await request.get(url.href)).status()).toBe(404);
 });
 
+test.describe('Running Services on a phone', () => {
+  test.use({ viewport: { width: 440, height: 956 }, hasTouch: true });
+
+  test('expands in place, keeps the next service in view and collapses back to the lab', async ({ page }) => {
+    const { homelab } = await readContent();
+    const { items } = homelab.services;
+    const remote = [];
+    page.on('request', (req) => {
+      if (!req.url().startsWith(base + '/')) remote.push(req.url());
+    });
+    await page.goto(base + '/#homelab');
+    await expect(page.locator('html')).toHaveAttribute('data-station', 'homelab');
+    await expect(page.locator('html')).toHaveAttribute('data-line', /live|failed/);
+    await expect(page.locator('.lab-tab-name')).toHaveText(
+      ['services', 'unraid', 'truenas', 'desktop'].map((id) => homelab[id].tab),
+    );
+    await expect(page.locator('.lab-parts:visible')).toHaveCount(0);
+    await expect(page.locator('.lab-footer')).toBeHidden();
+    await expect(page.locator('.service-total')).toHaveText(String(items.length));
+    const list = page.locator('.lab-services');
+    const toggle = list.locator('.service-toggle');
+    const rows = list.locator('li:visible');
+    await expect(list.locator('img')).toHaveCount(0);
+    await expect(toggle).toHaveText(`Show all ${items.length} services`);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(rows).toHaveCount(8);
+    await expect(rows.locator('strong')).toHaveText(items.slice(0, 8).map((s) => s.name));
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveText('Show fewer services');
+    await expect(rows).toHaveCount(items.length);
+    await expect(rows.locator('strong')).toHaveText(items.map((s) => s.name));
+    await expect(rows.locator('.line-purpose')).toHaveText(items.map((s) => s.purpose));
+    await expect(rows.nth(8).locator('.line-number')).toHaveText('09');
+    await expect(rows.nth(8)).toBeInViewport({ ratio: 1 });
+    const firstNewRow = await rows.nth(8).boundingBox();
+    const stage = await page.locator('.gantry-explainer').boundingBox() ?? await page.locator('.site-header').boundingBox();
+    const hud = await page.locator('.director-hud').boundingBox();
+    expect(firstNewRow.y).toBeGreaterThanOrEqual(stage.y + stage.height - 1);
+    expect(firstNewRow.y + firstNewRow.height).toBeLessThan(hud.y);
+    await expect(page.locator('html')).toHaveAttribute('data-station', 'homelab');
+    await toggle.tap();
+    await expect(rows).toHaveCount(8);
+    await expect(rows.first()).toBeInViewport({ ratio: 1 });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('html')).toHaveAttribute('data-station', 'homelab');
+    expect(remote).toEqual([]);
+  });
+});
+
+test('the service list supports keyboard navigation without WebGL', async ({ page }) => {
+  await page.route('**/assets/factory-3d*.js', (route) => route.abort());
+  await page.goto(base + '/#homelab');
+  const toggle = page.locator('.service-toggle');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#service-list li').nth(8)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});
+
+test('editor shows which services are visible before expanding the list', async ({ page }) => {
+  const { homelab } = await readContent();
+  await page.goto(local);
+  await page.locator('[data-section=homelab]').click();
+  const divider = page.getByText('Shown when visitors expand the list');
+  await expect(divider).toBeVisible();
+  const ninth = page.getByLabel('Service name 9', { exact: true });
+  await expect(ninth).toHaveValue(homelab.services.items[8].name);
+  await page.getByRole('button', { name: 'Move service 9 up', exact: true }).click();
+  await expect(page.getByLabel('Service name 8', { exact: true })).toHaveValue(homelab.services.items[8].name);
+  await expect(ninth).toHaveValue(homelab.services.items[7].name);
+});
+
+test('homelab editor saves station text, ordered services, components and measured draw', async ({ page, request }) => {
+  const endpoint = local + '/api/content';
+  const state = async () => (await request.get(endpoint)).json();
+  const initial = await state();
+  const submit = (data, version) => request.post(endpoint, {
+    headers: { origin: local, 'x-editor-token': initial.token, 'if-match': version }, data,
+  });
+  const original = await readFile(join(sandbox, 'content/portfolio.json'), 'utf8');
+  const draft = structuredClone(initial.data);
+  draft.homelab.services.items = [{ name: 'Sample', purpose: 'Storage' }];
+  draft.homelab.unraid.parts = [{ label: 'CPU', value: 'Processor' }];
+  try {
+    expect((await submit(draft, initial.version)).ok()).toBe(true);
+    const before = await state();
+    const edit = async () => {
+      await page.goto(local);
+      await page.locator('[data-section=homelab]').click();
+    };
+    const choose = (name) => page.locator('#entries').getByRole('button', { name }).click();
+    const save = async () => {
+      await page.locator('#save').click();
+      await expect(page.locator('#message')).toContainText('Saved locally');
+    };
+    await edit();
+    await expect(page.locator('#entries button')).toHaveCount(4);
+    await expect(page.locator('#add')).toBeHidden();
+    await expect(page.locator('.order')).toBeHidden();
+    await page.locator('summary').click();
+    await page.getByLabel('Heading', { exact: true }).fill('My workshop.');
+    await page.getByLabel('Tab label').fill('Self-hosted');
+    await choose('Unraid');
+    await expect(page.getByRole('button', { name: 'Delete component 1' })).toBeDisabled();
+    await audit(page);
+    await page.getByLabel('Camera title').fill('Rack & NAS');
+    await page.getByLabel('Camera caption').fill('Card <test> · Processor');
+    await page.getByLabel('Average draw (W)').fill('27.5');
+    await expect(page.locator('form')).toContainText('240.9 kWh/year');
+    await page.getByRole('button', { name: '+ Add component' }).click();
+    const last = page.locator('.inventory-row').last();
+    await last.getByLabel('Component', { exact: true }).fill('GPU');
+    await last.getByLabel('Specification').fill('Card <test>\nSecond line');
+    await page.getByRole('button', { name: 'Move component 2 up' }).click();
+    await choose('TrueNAS SCALE');
+    await page.getByLabel('Average draw (W)').fill('');
+    await choose('Desktop PC');
+    await expect(page.getByLabel('Average draw (W)')).toHaveCount(0);
+    await choose('Running Services');
+    await audit(page);
+    await page.getByRole('button', { name: '+ Add service' }).click();
+    await last.getByLabel('Service name').fill('Uptime Kuma');
+    await last.getByLabel('Purpose').fill('Monitoring');
+    await page.getByRole('button', { name: 'Move service 2 up' }).click();
+    await save();
+    expect((await submit(before.data, before.version)).status()).toBe(409);
+    expect(await readFile(join(sandbox, 'content/portfolio.json'), 'utf8')).toBe(original);
+    await edit();
+    await expect(page.getByLabel('Service name').first()).toHaveValue('Uptime Kuma');
+    await choose('Unraid');
+    await expect(page.getByLabel('Component', { exact: true }).first()).toHaveValue('GPU');
+    await expect(page.getByLabel('Average draw (W)')).toHaveValue('27.5');
+    await page.route('**/assets/factory-3d*.js', (route) => route.abort());
+    await page.goto(local + '/preview/#homelab');
+    await expect(page.locator('#homelab-heading')).toHaveText('My workshop.');
+    await expect(page.locator('.lab-tab-name').first()).toHaveText('Self-hosted');
+    await expect(page.locator('.lab-views [value="unraid"]')).toHaveAttribute('data-caption', 'Card <test> · Processor');
+    await expect(page.locator('.lab-services li').first()).toContainText('Uptime Kuma');
+    await expect(page.locator('.service-total')).toHaveText('2');
+    await expect(page.locator('.lab-services .line-purpose').first()).toHaveText('Monitoring');
+    await expect(page.locator('.service-toggle')).toHaveCount(0);
+    await expect(page.locator('.lab-services li').last()).toContainText('Sample');
+    await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
+    await expect(page.locator('.lab-services')).toBeHidden();
+    await expect(page.locator('.lab-parts:visible')).toHaveAccessibleName('Rack & NAS');
+    await expect(page.locator('.lab-energy:visible')).toContainText('240.9 kWh/year');
+    await page.locator('.lab-views label').filter({ hasText: 'TrueNAS' }).click();
+    await expect(page.locator('.lab-energy:visible')).toHaveText('Not measured yet');
+    await edit();
+    page.on('dialog', (dialog) => dialog.accept());
+    await choose('Unraid');
+    await page.getByRole('button', { name: 'Delete component 1' }).click();
+    await choose('Running Services');
+    await page.getByRole('button', { name: 'Delete service 1' }).click();
+    await page.getByLabel('Service name').fill('Local app');
+    await save();
+    const { data } = await state();
+    expect(data.homelab.services.items).toEqual([{ name: 'Local app', purpose: 'Storage' }]);
+    expect((await request.get(base + '/media/services/uptime-kuma.svg')).status()).toBe(404);
+    expect((await request.get(base + '/licenses/uptime-kuma-MIT.txt')).status()).toBe(404);
+    expect((await request.get(local + '/logos/uptime-kuma.svg')).status()).toBe(404);
+    expect(data.homelab.unraid.parts).toEqual(draft.homelab.unraid.parts);
+  } finally {
+    expect((await submit(initial.data, (await state()).version)).ok()).toBe(true);
+  }
+});
+
 test('missing 3D module leaves navigation, skill ratings and the still usable', async ({ page }) => {
   await page.route('**/factory-3d*.js', (route) => route.abort());
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -357,12 +542,12 @@ async function observeScene(page) {
   });
 }
 
-test('one continuous line carries real loads through CNC, career and the selected rating', async ({
+test('one continuous line carries loads through CNC, career, skills and homelab', async ({
   page,
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'The software WebGL test targets Chromium.');
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1060, height: 724 });
   await observeScene(page);
@@ -407,7 +592,7 @@ test('one continuous line carries real loads through CNC, career and the selecte
   expect(career.position[0]).toBeGreaterThan(project.position[0]);
   await visit('skills');
   // Exercise an actual transfer even if the first two selected ratings match.
-  const { skills } = await readContent();
+  const { skills, homelab } = await readContent();
   const index = skills.findIndex(({ level }) => level !== skills[0].level);
   expect(index).toBeGreaterThan(0);
   await page.locator('.skill').nth(index).focus();
@@ -415,8 +600,40 @@ test('one continuous line carries real loads through CNC, career and the selecte
   expect(gauge.skill).toBe(index);
   expect(gauge.gauge).toBeCloseTo(slotX(skills[index].level));
   expect(gauge.position[0]).toBeGreaterThan(career.position[0]);
+  await visit('homelab');
+  await expect(page.locator('.lab-services')).toBeVisible();
+  await expect(page.locator('.lab-footer')).toBeHidden();
+  await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
+  for (const [view, x] of [['unraid', 24], ['truenas', 27], ['desktop', 29]]) {
+    const table = page.locator('.lab-specs dl:visible');
+    await expect(table).toHaveAttribute('data-system', view);
+    await expect(table).toContainText(homelab[view].parts[0].value.split('\n')[0]);
+    await expect(page.locator('.lab-footer')).toBeVisible({ visible: view === 'unraid' });
+    await expect(page.locator('.drive-cycle')).toBeVisible({ visible: view === 'unraid' });
+    await expect(page.locator('.lab-energy:visible')).toHaveCount(view === 'desktop' ? 0 : 1);
+    await expect(page.locator('.lab-services')).toBeHidden();
+    await expect(page.locator('.reading strong')).toHaveText(homelab[view].title);
+    await page.waitForFunction(([view, x]) => {
+      const s = window.samples.at(-1);
+      return s.system === view && Math.abs(s.position[0] - x) < 1 && s.position[2] < 9;
+    }, [view, x]);
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(page.locator('.lab-services')).toBeVisible();
+  await expect(page.locator('.lab-footer')).toBeHidden();
+  const lab = await settle('Installed', 4);
+  expect(lab.position[0]).toBeGreaterThan(gauge.position[0]);
+  await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
+  await expect(page.locator('.drive-cycle')).toBeEnabled();
+  await page.waitForFunction(() => window.samples.at(-1).position[2] < 9);
+  await page.locator('.drive-cycle').click();
+  await expect(page.locator('.lab-views [value=unraid]')).toBeChecked();
+  await page.waitForFunction(() => window.samples.at(-1).position[2] > 9);
+  await settle('Unloaded', 4);
+  await page.waitForFunction(() => window.samples.at(-1).position[2] < 9);
+  await expect(page.locator('.lab-views [value=unraid]')).toBeChecked();
   await visit('contact');
-  const end = await settle('Online', 4);
+  const end = await settle('Online', 5);
   expect(end.position[0]).toBeGreaterThan(gauge.position[0]);
   await visit('home');
   await page.waitForFunction(() => window.samples.at(-1).position[0] < -15);
@@ -424,16 +641,16 @@ test('one continuous line carries real loads through CNC, career and the selecte
     collisions: window.samples.flatMap((frame) => frame.collisions).slice(0, 5),
     phases: [...new Set(window.samples.map((frame) => frame.phase))],
     carried: [...new Set(window.samples.map((frame) => frame.held))],
-    between: [0, 1, 2, 3].map((i) =>
+    between: [0, 1, 2, 3, 4].map((i) =>
       window.samples.some((s) => s.progress > i + 0.2 && s.progress < i + 0.8),
     ),
   }));
   expect(stats.collisions).toEqual([]);
   expect(stats.phases).toEqual(
-    expect.arrayContaining(['Opening CNC', 'Unloading', 'Transfer', 'Indexing', 'Measuring']),
+    expect.arrayContaining(['Opening CNC', 'Unloading', 'Transfer', 'Indexing', 'Measuring', 'Opening rack', 'Inserting', 'Closing rack']),
   );
-  expect(stats.carried).toEqual(expect.arrayContaining(['project', 'career', 'skill']));
-  expect(stats.between).toEqual([true, true, true, true]);
+  expect(stats.carried).toEqual(expect.arrayContaining(['project', 'career', 'skill', 'tray']));
+  expect(stats.between).toEqual([true, true, true, true, true]);
   expect(errors).toEqual([]);
 });
 
@@ -515,7 +732,7 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     const stills = [];
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('request', (req) => {
-      if (/\/(infeed|inspection|conveyor|gauge|line)(-light)?\.webp$/.test(req.url())) stills.push(req.url());
+      if (/\/(infeed|inspection|conveyor|gauge|homelab|line)(-light)?\.webp$/.test(req.url())) stills.push(req.url());
     });
     await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { value: 6 }));
     await observeScene(page);
@@ -647,16 +864,19 @@ test('mobile starts 3D even under reduced motion and falls back to station still
       .locator('.model')
       .evaluate((el) => getComputedStyle(el, '::after').backgroundImage);
     expect(animation).toContain('/media/infeed.webp');
-    const preview = await page.request.get(base + '/media/infeed.webp');
-    const meta = await sharp(await preview.body(), { animated: true }).metadata();
-    expect(meta.loop).toBe(1);
-    expect(meta.pages).toBeGreaterThan(1);
-    expect(meta.delay.reduce((sum, delay) => sum + delay, 0)).toBeLessThan(5000);
+    for (const suffix of ['', '-light']) {
+      const preview = await page.request.get(base + '/media/infeed' + suffix + '.webp');
+      const meta = await sharp(await preview.body(), { animated: true }).metadata();
+      expect(meta.loop).toBe(1);
+      expect(meta.pages).toBeGreaterThan(1);
+      expect(meta.delay.reduce((sum, delay) => sum + delay, 0)).toBeLessThan(5000);
+    }
     await expect(page.locator('.model')).toHaveCSS('position', 'absolute');
     for (const [section, view] of [
       ['projects', 'inspection'],
       ['about', 'conveyor'],
       ['skills', 'gauge'],
+      ['homelab', 'homelab'],
       ['contact', 'line'],
     ]) {
       await page.locator(`.hud-station-btn[href="#${section}"]`).tap();
@@ -671,9 +891,11 @@ test('mobile starts 3D even under reduced motion and falls back to station still
     const images = await page.evaluate(() => [
       getComputedStyle(document.querySelector('.model'), '::after').backgroundImage,
       getComputedStyle(document.querySelector('#skills'), '::before').backgroundImage,
+      getComputedStyle(document.querySelector('#homelab'), '::before').backgroundImage,
     ]);
     expect(images[0]).toContain('/media/infeed-light.webp');
     expect(images[1]).toContain('/media/gauge-light.webp');
+    expect(images[2]).toContain('/media/homelab-light.webp');
     await page.locator('.theme').tap();
     await expect(page.locator('.model img')).toHaveAttribute('src', './media/gantry.webp');
   } finally {

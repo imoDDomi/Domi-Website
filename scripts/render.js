@@ -1,3 +1,5 @@
+import { servicePreviewSize, systems } from './content.js';
+
 const escapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (text) => text.replace(/[&<>"']/g, (char) => escapeMap[char]);
 const number = (i) => String(i + 1).padStart(2, '0');
@@ -50,7 +52,51 @@ function skill(s) {
         </button>`;
 }
 
+function labTabs(lab) {
+  const count = lab.services.items.length;
+  const views = count ? ['services', ...systems] : systems;
+  return views.map((id, i) => {
+    const { tab, title, caption } = lab[id];
+    const total = id === 'services' ? `<span class="service-total" aria-hidden="true">${count}</span>` : '';
+    return `<label><input class="sr-only" type="radio" name="lab-view" value="${id}"${i === 0 ? ' checked' : ''}
+      data-title="${escape(title)}" data-caption="${escape(caption)}">
+      <span class="lab-tab-name">${escape(tab)}</span>${total}</label>`;
+  }).join('\n');
+}
+
+function serviceList({ tab, items }) {
+  if (!items.length) return '';
+  const rows = items.map(({ name, purpose }, i) =>
+    `<li><span class="line-number" aria-hidden="true">${number(i)}</span>
+      <strong>${escape(name)}</strong><span class="line-purpose">${escape(purpose)}</span></li>`,
+  );
+  const toggle = items.length > servicePreviewSize
+    ? `<button type="button" class="service-toggle" aria-controls="service-list" aria-expanded="false"
+        data-limit="${servicePreviewSize}" hidden>Show all ${items.length} services</button>`
+    : '';
+  return `<div class="lab-services" data-system="services">
+    <ol id="service-list" role="list" aria-label="${escape(tab)}">${rows.join('\n')}</ol>${toggle}
+  </div>`;
+}
+
+function hardware(lab) {
+  const details = [];
+  for (const id of systems) {
+    const { title, parts, watts } = lab[id];
+    const rows = parts.map(({ label, value }) =>
+      `<dt>${escape(label)}</dt><dd>${escape(value).replaceAll('\n', '<br>')}</dd>`);
+    if (id !== 'desktop') {
+      const energy = watts === null ? 'Not measured yet'
+        : `${watts} W avg · ≈ ${(watts * 24 * 365 / 1000).toFixed(1)} kWh/year (24/7)`;
+      rows.push(`<dt>Energy use</dt><dd class="lab-energy">${energy}</dd>`);
+    }
+    details.push(`<dl class="lab-parts" data-system="${id}" aria-label="${escape(title)}">${rows.join('\n')}</dl>`);
+  }
+  return details.join('\n');
+}
+
 export function render(template, data) {
+  const lab = data.homelab;
   const slots = {
     projects: data.projects.map(project).join('\n          '),
     tabs: data.projects
@@ -61,6 +107,12 @@ export function render(template, data) {
       .join(''),
     career: timeline(data.career),
     skills: data.skills.map(skill).join('\n        '),
+    labLabel: escape(lab.eyebrow),
+    labHeading: escape(lab.heading).replace(/\S+$/, '<span>$&</span>'),
+    labIntro: escape(lab.intro),
+    labTabs: labTabs(lab),
+    homelab: serviceList(lab.services) + hardware(lab),
+    rackTitle: escape(lab.unraid.title),
   };
   return template.replace(/{{(\w+)}}/g, (_, key) => slots[key]);
 }

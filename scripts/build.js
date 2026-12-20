@@ -17,7 +17,7 @@ const staticFiles = [
   'media/chart.svg',
   'media/bot.svg',
   'media/document.svg',
-  ...['gantry', 'gantry-4k', 'infeed', 'inspection', 'conveyor', 'gauge', 'line'].flatMap((view) => [
+  ...['gantry', 'gantry-4k', 'infeed', 'inspection', 'conveyor', 'gauge', 'homelab', 'line'].flatMap((view) => [
     'media/' + view + '.webp',
     'media/' + view + '-light.webp',
   ]),
@@ -37,6 +37,21 @@ const versionedAssets = [
   { path: 'assets/motion.js', refs: [] },
   { path: 'assets/render-quality.js', refs: [] },
   {
+    path: 'assets/homelab-hardware.js',
+    refs: [
+      ['./vendor/three.module.min.js', 'assets/vendor/three.module.min.js'],
+      ['./motion.js', 'assets/motion.js'],
+    ],
+  },
+  {
+    path: 'assets/homelab-3d.js',
+    refs: [
+      ['./homelab-hardware.js', 'assets/homelab-hardware.js'],
+      ['./vendor/three.module.min.js', 'assets/vendor/three.module.min.js'],
+      ['./motion.js', 'assets/motion.js'],
+    ],
+  },
+  {
     path: 'assets/pbr-3d.js',
     refs: [
       ['./vendor/three.module.min.js', 'assets/vendor/three.module.min.js'],
@@ -48,6 +63,7 @@ const versionedAssets = [
     refs: [
       ['./vendor/three.module.min.js', 'assets/vendor/three.module.min.js'],
       ['./pbr-3d.js', 'assets/pbr-3d.js'],
+      ['./homelab-3d.js', 'assets/homelab-3d.js'],
       ['./motion.js', 'assets/motion.js'],
       ['./render-quality.js', 'assets/render-quality.js'],
     ],

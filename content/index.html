@@ -36,7 +36,8 @@
       <a href="#projects"><span class="step-num" aria-hidden="true">02</span> Projects</a>
       <a href="#about"><span class="step-num" aria-hidden="true">03</span> Career</a>
       <a href="#skills"><span class="step-num" aria-hidden="true">04</span> Skills</a>
-      <a href="#contact"><span class="step-num" aria-hidden="true">05</span> Contact</a>
+      <a href="#homelab"><span class="step-num" aria-hidden="true">05</span> Homelab</a>
+      <a href="#contact"><span class="step-num" aria-hidden="true">06</span> Contact</a>
     </nav>
 
     <div class="nav-actions">
@@ -156,9 +157,26 @@
       </div>
     </section>
 
+    <section class="line-section homelab-section" id="homelab" aria-labelledby="homelab-heading">
+      <div class="station-panel-wide lab-panel glass-panel">
+        <span class="eyebrow"><span class="status-dot"></span>{{labLabel}}</span>
+        <h2 id="homelab-heading">{{labHeading}}</h2>
+        <p>{{labIntro}}</p>
+        <fieldset class="lab-views">
+          <legend class="sr-only">Choose a homelab view</legend>
+          {{labTabs}}
+        </fieldset>
+        <div class="lab-specs">{{homelab}}</div>
+        <div class="lab-footer">
+          <small class="live-instruction" hidden>{{rackTitle}}</small>
+          <button type="button" class="tour-btn drive-cycle" hidden>Unload drive</button>
+        </div>
+      </div>
+    </section>
+
     <section class="line-section contact-section" id="contact" aria-labelledby="contact-heading">
       <div class="dispatch-card glass-panel">
-        <span class="eyebrow"><span class="status-dot"></span> STATION 05 / CONTACT</span>
+        <span class="eyebrow"><span class="status-dot"></span> STATION 06 / CONTACT</span>
         <h2 id="contact-heading">Let’s talk automation.</h2>
         <a class="dispatch-email" href="mailto:kontakt@polohub.de">
           kontakt@polohub.de
@@ -192,7 +210,8 @@
       <a class="hud-station-btn" href="#projects"><b>02</b> Projects</a>
       <a class="hud-station-btn" href="#about"><b>03</b> Career</a>
       <a class="hud-station-btn" href="#skills"><b>04</b> Skills</a>
-      <a class="hud-station-btn" href="#contact"><b>05</b> Contact</a>
+      <a class="hud-station-btn" href="#homelab"><b>05</b> Homelab</a>
+      <a class="hud-station-btn" href="#contact"><b>06</b> Contact</a>
     </div>
     <div class="hud-controls">
       <div class="hud-live-status" aria-hidden="true">

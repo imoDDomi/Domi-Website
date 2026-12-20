@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 export const contentFile = new URL('../content/portfolio.json', import.meta.url);
+export const homelabFile = new URL('../content/homelab.json', import.meta.url);
 export const uploadDir = new URL('../content/uploads/', import.meta.url);
 export const imagePattern = /^[a-f0-9]{64}\.webp$/;
 const artwork = ['editor', 'extension', 'chart', 'bot', 'document'];
@@ -64,6 +65,61 @@ const sections = {
   skills: (item) => ({ level: option(item.level, 'skill level', [1, 2, 3, 4, 5]) }),
 };
 
+// These keys also identify the three camera stops. The lists within them
+// are editable, while software is deliberately independent of the hosts.
+export const systems = ['unraid', 'truenas', 'desktop'];
+
+function labView(view, id) {
+  return {
+    tab: field(view?.tab, `${id} tab label`, 20),
+    title: field(view.title, `${id} camera title`, 60),
+    caption: field(view.caption, `${id} camera caption`, 160),
+  };
+}
+
+export const servicePreviewSize = 8;
+
+function services(view) {
+  if (!Array.isArray(view?.items) || view.items.length > 100)
+    throw new InputError('Keep up to 100 services in the shared list.');
+  const seen = new Set();
+  const items = view.items.map((item, i) => {
+    const name = field(item?.name, `service name at row ${i + 1}`, 48);
+    const purpose = field(item.purpose, `service description at row ${i + 1}`, 96);
+    if (seen.has(name.toLowerCase())) throw new InputError(`Service at row ${i + 1} is already listed.`);
+    seen.add(name.toLowerCase());
+    return { name, purpose };
+  });
+  return { ...labView(view, 'services'), items };
+}
+
+function homelab(input) {
+  const lab = {
+    eyebrow: field(input?.eyebrow, 'station label', 48),
+    heading: field(input.heading, 'homelab heading', 48),
+    intro: field(input.intro, 'homelab introduction', 260),
+    services: services(input.services),
+  };
+  for (const id of systems) {
+    const system = input?.[id];
+    if (!Array.isArray(system?.parts) || !system.parts.length || system.parts.length > 100)
+      throw new InputError(`Keep between 1 and 100 components in ${id}.`);
+    const data = labView(system, id);
+    if (id !== 'desktop') {
+      const { watts } = system;
+      if (watts !== null && (!Number.isFinite(watts) || watts < 0 || watts > 10000))
+        throw new InputError(`Enter an average draw between 0 and 10,000 W for ${id} or leave it blank.`);
+      data.watts = watts;
+    }
+    data.parts = system.parts.map((part, i) => ({
+      label: field(part?.label, `${id} component name at row ${i + 1}`, 24),
+      value: field(part.value, `${id} specification at row ${i + 1}`, 180),
+    }));
+    lab[id] = data;
+  }
+  return lab;
+}
+
 // Copy only fields used by the templates. Unknown fields never reach the output.
 export function validate(data) {
   const result = {};
@@ -84,9 +140,11 @@ export function validate(data) {
       }
     });
   }
+  result.homelab = homelab(data.homelab);
   return result;
 }
 
 export async function readContent() {
-  return validate(JSON.parse(await readFile(contentFile, 'utf8')));
+  const [portfolio, lab] = await Promise.all([contentFile, homelabFile].map((file) => readFile(file, 'utf8')));
+  return validate({ ...JSON.parse(portfolio), homelab: JSON.parse(lab) });
 }

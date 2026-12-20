@@ -1,0 +1,207 @@
+{
+  "eyebrow": "Station 05 / Homelab",
+  "heading": "My homelab.",
+  "intro": "I run two NAS systems and build PCs as a hobby. I also help friends and acquaintances with their builds for free.",
+  "services": {
+    "tab": "Running Services",
+    "title": "Homelab · Drive transfer",
+    "caption": "The gantry sets down a carrier. A six-axis robot keeps the drive level on its way to the rack.",
+    "items": [
+      {
+        "name": "Stonkarr",
+        "purpose": "My daily market briefing tool"
+      },
+      {
+        "name": "Home Assistant",
+        "purpose": "Smart home control"
+      },
+      {
+        "name": "Node-RED",
+        "purpose": "Visual automation flows"
+      },
+      {
+        "name": "Grafana",
+        "purpose": "Dashboards for system metrics"
+      },
+      {
+        "name": "Tailscale",
+        "purpose": "Remote access to my lab"
+      },
+      {
+        "name": "WireGuard",
+        "purpose": "Encrypted VPN tunnels"
+      },
+      {
+        "name": "Syncthing",
+        "purpose": "File sync across devices"
+      },
+      {
+        "name": "Jellyfin",
+        "purpose": "Streaming my media library"
+      },
+      {
+        "name": "Immich",
+        "purpose": "Photo and video library"
+      },
+      {
+        "name": "Kimai",
+        "purpose": "Project time tracking"
+      },
+      {
+        "name": "Uptime Kuma",
+        "purpose": "Service availability checks"
+      },
+      {
+        "name": "Speedtest Tracker",
+        "purpose": "Internet speed history"
+      },
+      {
+        "name": "NGINX",
+        "purpose": "Static website hosting"
+      },
+      {
+        "name": "Nginx Proxy Manager",
+        "purpose": "Reverse proxies and TLS"
+      },
+      {
+        "name": "PostgreSQL",
+        "purpose": "Relational data storage"
+      },
+      {
+        "name": "MariaDB",
+        "purpose": "SQL databases for apps"
+      },
+      {
+        "name": "InfluxDB",
+        "purpose": "Time series storage"
+      },
+      {
+        "name": "Redis",
+        "purpose": "In-memory caching"
+      },
+      {
+        "name": "Matter Server",
+        "purpose": "Matter device integration"
+      },
+      {
+        "name": "Radicale",
+        "purpose": "Calendar and contact sync"
+      },
+      {
+        "name": "Firefox Browser",
+        "purpose": "Browsing in a container"
+      }
+    ]
+  },
+  "unraid": {
+    "tab": "Unraid",
+    "title": "Unraid · 12U rack",
+    "caption": "Intel Core i3-13100 · 4 × 4 TB WD Red · 2 × 1 TB NVMe SSD",
+    "watts": 20,
+    "parts": [
+      {
+        "label": "Rack",
+        "value": "DIGITUS Unique · 19″ · 12U · 600 mm deep\nBlack wall cabinet · glass door · 100 kg rating"
+      },
+      {
+        "label": "Chassis",
+        "value": "Inter-Tech 4U-4408 · 4U"
+      },
+      {
+        "label": "CPU",
+        "value": "Intel Core i3-13100"
+      },
+      {
+        "label": "Board",
+        "value": "ASUS PRIME H770-PLUS D4 · ATX"
+      },
+      {
+        "label": "Memory",
+        "value": "Corsair Vengeance LPX · DDR4-3200\n32 GB (2 × 16 GB)"
+      },
+      {
+        "label": "Drives",
+        "value": "4 × 4 TB WD Red · 2 × 1 TB NVMe SSD"
+      },
+      {
+        "label": "Cooling",
+        "value": "2 × Noctua NF-A8 PWM · 80 mm"
+      },
+      {
+        "label": "PSU",
+        "value": "LEICKE 150 W · 12 V / 12.5 A\npicoPSU-160-XT · 160 W DC-DC"
+      },
+      {
+        "label": "Smart home",
+        "value": "Home Assistant Connect ZBT-2\ntado° Thread border router · Matter"
+      }
+    ]
+  },
+  "truenas": {
+    "tab": "TrueNAS",
+    "title": "TrueNAS SCALE · MasterBox Q500L",
+    "caption": "Intel Pentium Silver J5040 · 2 × 4 TB WD Red Plus",
+    "watts": 20,
+    "parts": [
+      {
+        "label": "Case",
+        "value": "Cooler Master MasterBox Q500L"
+      },
+      {
+        "label": "CPU",
+        "value": "Intel Pentium Silver J5040"
+      },
+      {
+        "label": "Board",
+        "value": "ASRock J5040-ITX · Mini-ITX"
+      },
+      {
+        "label": "Memory",
+        "value": "16 GB G.Skill Ripjaws · DDR4-2400\nSO-DIMM · CL16 · dual channel"
+      },
+      {
+        "label": "Drives",
+        "value": "2 × 4 TB WD Red Plus\nWD40EFRX"
+      }
+    ]
+  },
+  "desktop": {
+    "tab": "Desktop",
+    "title": "Desktop · Pure Base 500DX",
+    "caption": "Intel Core i9-11900K · Gigabyte GeForce RTX 3080 Ti",
+    "parts": [
+      {
+        "label": "Case",
+        "value": "be quiet! Pure Base 500DX · white"
+      },
+      {
+        "label": "CPU",
+        "value": "Intel Core i9-11900K\n8 cores · 3.5 GHz"
+      },
+      {
+        "label": "GPU",
+        "value": "Gigabyte GeForce RTX 3080 Ti"
+      },
+      {
+        "label": "Board",
+        "value": "ASRock Z590 Extreme · ATX"
+      },
+      {
+        "label": "Memory",
+        "value": "G.Skill Trident Z RGB · DDR4-4000\n32 GB (4 × 8 GB)"
+      },
+      {
+        "label": "Drives",
+        "value": "500 GB Samsung 980 PRO NVMe\n2 TB Seagate BarraCuda HDD"
+      },
+      {
+        "label": "Cooling",
+        "value": "be quiet! Dark Rock Elite\n2 × 135 mm Silent Wings PWM"
+      },
+      {
+        "label": "PSU",
+        "value": "be quiet! Straight Power 11\n1,000 W · modular · 80 PLUS Gold"
+      }
+    ]
+  }
+}

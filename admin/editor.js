@@ -1,6 +1,12 @@
 const $ = (selector) => document.querySelector(selector);
 const form = $('form');
 const labels = { projects: 'project', career: 'milestone', skills: 'skill' };
+const labViews = [
+  { id: 'services', title: 'Running Services' },
+  { id: 'unraid', title: 'Unraid' },
+  { id: 'truenas', title: 'TrueNAS SCALE' },
+  { id: 'desktop', title: 'Desktop PC' },
+];
 let section = 'projects',
   index = 0,
   dirty = false,
@@ -15,9 +21,9 @@ if (!response.ok) {
   message('Could not load the portfolio. Check the terminal and reload.', true);
   throw new Error('Editor unavailable');
 }
-const { data, token, version: initial } = await response.json();
+const { data, token, servicePreviewSize, version: initial } = await response.json();
 let version = initial;
-const entries = () => data[section];
+const entries = () => section === 'homelab' ? labViews : data[section];
 const current = () => entries()[index];
 
 function changed() {
@@ -47,25 +53,132 @@ function element(tag, text) {
   return e;
 }
 function field(key, title, options = {}) {
+  const item = options.item ?? current();
   const label = element('label', title);
   const control = element(options.choices ? 'select' : options.multiline ? 'textarea' : 'input');
-  control.name = key;
+  control.name = options.name ?? key;
   if (options.choices) {
     options.choices.forEach((value) => control.append(new Option(value, value)));
   } else {
     if (!options.multiline) control.type = options.type || 'text';
     control.maxLength = options.max || 72;
   }
-  control.required = true;
-  control.value = current()[key] ?? '';
+  control.required = !options.optional;
+  control.value = item[key] ?? '';
   control.addEventListener('input', () => {
-    current()[key] = key === 'level' ? Number(control.value) : control.value;
-    if (key === 'title') $('#entries').children[index].textContent = control.value || 'Untitled';
+    if (control.type === 'number') item[key] = control.value === '' ? null : control.valueAsNumber;
+    else item[key] = key === 'level' ? Number(control.value) : control.value;
+    if (key === 'title' && section !== 'homelab')
+      $('#entries').children[index].textContent = control.value || 'Untitled';
     changed();
   });
   label.append(control);
-  form.append(label);
+  (options.parent ?? form).append(label);
   return control;
+}
+
+function labFields() {
+  const { id, title } = current();
+  const software = id === 'services';
+  const lab = data.homelab;
+  const system = lab[id];
+  const rows = software ? system.items : system.parts;
+  const kind = software ? 'service' : 'component';
+  $('h1').textContent = software ? title : title + ' hardware';
+
+  if (software) {
+    const text = element('details');
+    text.append(element('summary', 'Station text'));
+    field('eyebrow', 'Station label', { item: lab, parent: text, max: 48 });
+    field('heading', 'Heading', { item: lab, parent: text, max: 48 });
+    field('intro', 'Introduction', { item: lab, parent: text, multiline: true, max: 260 });
+    form.append(text);
+  }
+  const heading = element('div');
+  heading.className = 'lab-heading';
+  form.append(heading);
+  field('tab', 'Tab label', { item: system, parent: heading, max: 20 });
+  field('title', 'Camera title', { item: system, parent: heading, max: 60 });
+  field('caption', 'Camera caption', { item: system, max: 160, multiline: true });
+  if (software) {
+    form.append(element('p',
+      `Visitors see the first ${servicePreviewSize} services by default. Use the arrows to reorder them. ` +
+      'List each service once. Keep hostnames, ports and credentials private. An empty list hides this tab.',
+    ));
+  } else if (id !== 'desktop') {
+    const watts = field('watts', 'Average draw (W)', {
+      item: system, type: 'number', optional: true,
+    });
+    watts.min = '0';
+    watts.max = '10000';
+    watts.step = 'any';
+    watts.placeholder = 'Not measured';
+    const estimate = element('p');
+    const update = () => {
+      estimate.textContent = watts.value && watts.validity.valid
+        ? `Estimated energy use at 24/7 operation is ${(watts.valueAsNumber * 24 * 365 / 1000).toFixed(1)} kWh/year.`
+        : 'Enter the average measured at the wall or leave blank if unknown.';
+    };
+    watts.addEventListener('input', update);
+    update();
+    form.append(estimate);
+  }
+
+  function refresh(position) {
+    changed();
+    render();
+    const target = form.querySelectorAll('.inventory-row')[position]?.querySelector('input, select') ?? $('#add-row');
+    target.focus();
+  }
+  rows.forEach((item, i) => {
+    const row = element('div');
+    row.className = 'inventory-row';
+    const name = kind + ' ' + (i + 1);
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', name);
+    if (software) {
+      if (i === servicePreviewSize) form.append(element('strong', 'Shown when visitors expand the list'));
+      row.classList.add('service-row');
+      field('name', 'Service name ' + (i + 1), { item, parent: row, name: 'name-' + i, max: 48 });
+      field('purpose', 'Purpose', { item, parent: row, name: 'detail-' + i, max: 96 });
+    } else {
+      field('label', 'Component', { item, parent: row, name: 'name-' + i, max: 24 });
+      field('value', 'Specification', { item, parent: row, name: 'detail-' + i, max: 180, multiline: true });
+    }
+    const actions = element('div');
+    actions.className = 'inventory-actions';
+    function action(symbol, text, disabled, callback) {
+      const button = element('button', symbol);
+      button.type = 'button';
+      button.disabled = disabled;
+      button.title = text;
+      button.setAttribute('aria-label', text);
+      button.onclick = callback;
+      actions.append(button);
+    }
+    function swap(other) {
+      [rows[i], rows[other]] = [rows[other], rows[i]];
+      refresh(other);
+    }
+    action('↑', 'Move ' + name + ' up', !i, () => swap(i - 1));
+    action('↓', 'Move ' + name + ' down', i === rows.length - 1, () => swap(i + 1));
+    action('×', 'Delete ' + name, !software && rows.length === 1, () => {
+      if (!confirm('Remove this ' + kind + ' from your draft?')) return;
+      rows.splice(i, 1);
+      refresh(Math.min(i, rows.length - 1));
+    });
+    row.append(actions);
+    form.append(row);
+  });
+  const add = element('button', '+ Add ' + kind);
+  add.id = 'add-row';
+  add.type = 'button';
+  add.disabled = rows.length >= 100;
+  add.onclick = () => {
+    rows.push(software ? { name: '', purpose: '' } : { label: '', value: '' });
+    refresh(rows.length - 1);
+  };
+  form.append(add);
 }
 
 function projectFields() {
@@ -159,12 +272,14 @@ function render() {
     };
     list.append(button);
   });
+  form.replaceChildren();
+  $('#add').hidden = $('.order').hidden = section === 'homelab';
+  if (section === 'homelab') return labFields();
   $('#add').textContent = '+ Add ' + labels[section];
   $('h1').textContent = 'Edit ' + labels[section];
   $('#up').disabled = !index;
   $('#down').disabled = index === entries().length - 1;
   $('#delete').disabled = entries().length === 1;
-  form.replaceChildren();
   field('title', 'Title', { max: section === 'skills' ? 45 : 72 });
   if (section === 'career') {
     field('kind', 'Category', { choices: ['Experience', 'Education'] });

@@ -44,3 +44,82 @@ test('HTML content and accessible labels are escaped, including a one-project si
   assert.doesNotMatch(markup, /<test>/);
   assert.match(markup, /&quot;&lt;test&gt; &amp; \$&amp;/);
 });
+
+test('one shared service list, camera text and hardware use escaped editor fields', async () => {
+  const data = await readContent();
+  const { unraid, truenas, desktop } = data.homelab;
+  unraid.parts = [
+    { label: 'Chip <x>', value: 'CPU & memory\nsecond line' },
+    { label: 'Board', value: 'Details only' },
+  ];
+  unraid.title = 'Rack <test>';
+  unraid.caption = 'CPU & "memory"';
+  data.homelab.heading = 'My <lab>';
+  unraid.watts = 20;
+  truenas.watts = 0;
+  desktop.watts = 30;
+  desktop.services = [{ name: 'Host-specific' }];
+  data.homelab.services.items = [
+    { name: 'Real <item>', purpose: 'A & B', logo: '', host: 'local-address' },
+    { name: 'Jellyfin', purpose: 'Media library', logo: 'jellyfin' },
+  ];
+  const markup = () => render('{{labHeading}}{{labTabs}}{{homelab}}', validate(data));
+  const html = markup();
+  assert.match(html, /My <span>&lt;lab&gt;<\/span>/);
+  assert.match(html, /data-title="Rack &lt;test&gt;" data-caption="CPU &amp; &quot;memory&quot;"/);
+  assert.match(html, /Chip &lt;x&gt;<\/dt><dd>CPU &amp; memory<br>second line/);
+  assert.match(html, /20 W avg · ≈ 175\.2 kWh\/year/);
+  assert.match(html, /0 W avg · ≈ 0\.0 kWh\/year/);
+  assert.equal(html.match(/Energy use/g).length, 2);
+  assert.equal(html.match(/data-system="services"/g).length, 1);
+  assert.match(html, /value="services" checked/);
+  assert.match(html, /class="service-total" aria-hidden="true">2</);
+  assert.match(html, /class="line-number" aria-hidden="true">02</);
+  assert.deepEqual(validate(data).homelab.services.items[1], { name: 'Jellyfin', purpose: 'Media library' });
+  assert.doesNotMatch(html, /<img|service-toggle/);
+  assert.match(html, /Real &lt;item&gt;/);
+  assert.match(html, /A &amp; B/);
+  assert.doesNotMatch(html, /Host-specific|local-address|<item>|<test>|lab-units|overview/);
+  data.homelab.services.items = [];
+  truenas.watts = null;
+  assert.doesNotMatch(markup(), /Running Services|service-toggle|service-list|service-total/);
+  assert.match(markup(), /value="unraid" checked/);
+  assert.match(markup(), /Not measured yet/);
+});
+
+test('only lists longer than eight get an expander and the count follows the content', async () => {
+  const data = await readContent();
+  const items = [];
+  data.homelab.services.items = items;
+  const markup = () => render('{{labTabs}}{{homelab}}', validate(data));
+  for (let i = 1; i <= 100; i++) {
+    items.push({ name: 'App ' + i, purpose: 'For testing' });
+    if (i === 8) assert.doesNotMatch(markup(), /service-toggle/);
+    if (i === 9) assert.match(markup(), /data-limit="8" hidden>Show all 9 services/);
+  }
+  assert.match(markup(), /Show all 100 services/);
+  assert.match(markup(), /class="line-number" aria-hidden="true">100</);
+  items.push({ name: 'Too many', purpose: 'For testing' });
+  assert.throws(() => validate(data), /up to 100 services/);
+});
+
+test('invalid homelab drafts fail before building', async () => {
+  const data = await readContent();
+  for (const watts of [-1, '12 W', NaN, Infinity, 10001]) {
+    data.homelab.unraid.watts = watts;
+    assert.throws(() => validate(data), InputError);
+  }
+  data.homelab.unraid.watts = null;
+  const service = { name: 'Jellyfin', purpose: 'Media' };
+  for (const invalid of [{ name: ' ' }, { name: 'x'.repeat(49) }, { purpose: '' }, { purpose: 'x'.repeat(97) }]) {
+    data.homelab.services.items = [{ ...service, ...invalid }];
+    assert.throws(() => validate(data), InputError);
+  }
+  data.homelab.services.items = [service, { ...service, name: 'jellyfin ' }];
+  assert.throws(() => validate(data), /already listed/);
+  data.homelab.services.items = [];
+  for (const parts of [[], [null], [{ label: 'CPU', value: ' ' }]]) {
+    data.homelab.desktop.parts = parts;
+    assert.throws(() => validate(data), InputError);
+  }
+});

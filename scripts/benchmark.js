@@ -44,7 +44,7 @@ try {
       return { name, ms: performance.now() - start, frames };
     }
     const results = [await record('infeed', 3900)];
-    for (const id of ['projects', 'about', 'skills', 'contact', 'home']) results.push(await record(id, 1700));
+    for (const id of ['projects', 'about', 'skills', 'homelab', 'contact', 'home']) results.push(await record(id, 1700));
     return results;
   });
   const travel = runs.slice(1);

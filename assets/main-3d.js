@@ -20,6 +20,10 @@ const sections = all('main > section');
 const projects = all('.project');
 const milestones = all('.milestone');
 const skills = all('.skill');
+const driveCycle = $('.drive-cycle');
+const systems = all('.lab-views input');
+const systemNotes = Object.fromEntries(systems.map((input) => [input.value, input.dataset]));
+let loadDrive = true;
 const tabs = all('.tabs button');
 const dock = $('.projects-dock');
 const progress = $('.progress');
@@ -108,6 +112,7 @@ const names = [
   'Automated Pick & Place',
   'Career & Education',
   'Skill Measurement',
+  null, // Homelab views supply their own title and caption.
   'Full Line Overview',
 ];
 const descriptions = [
@@ -115,7 +120,8 @@ const descriptions = [
   'Choose a project to see the gantry exchange carriers between the CNC cell, inspection table and buffer.',
   'The rollers line up the selected milestone for the gripper to lift.',
   'The gantry places the display on a scale from 1 to 5 to show my self-rating.',
-  'One overhead rail connects the loading station, CNC cell, conveyors and measurement bench.',
+  null,
+  'One overhead rail connects every station, from the loading table to the homelab.',
 ];
 let operation = 'Positioning',
   operationStation = 'home';
@@ -127,33 +133,48 @@ function updateTelemetry() {
     name,
     labels.milestones[milestone].title,
     labels.skills[skill].title,
+    'Homelab',
     'Full production line',
   ];
   const station = sections[active].id;
-  const label =
-    active === 3 ? 'Level ' + labels.skills[skill].level + '/5' : machine ? operation : 'Overview';
+  const system = selectedSystem();
+  const hardware = system === 'desktop' || system === 'truenas';
+  const label = active === 3 ? 'Level ' + labels.skills[skill].level + '/5'
+    : hardware ? 'Hardware'
+    : machine ? operation : 'Overview';
   phase.textContent = paused ? 'Paused' : label;
   const action = operationStation !== station ? 'Changing station' : operation;
-  hud.textContent = paused ? 'Animation paused' : machine ? action + ' · ' + texts[active] : texts[active];
+  const ready = operationStation === 'homelab' && operation === (loadDrive ? 'Installed' : 'Unloaded');
+  driveCycle.disabled = paused || !ready;
+  driveCycle.textContent = ready
+    ? (loadDrive ? 'Unload drive' : 'Load drive')
+    : (loadDrive ? 'Loading…' : 'Unloading…');
+  hud.textContent = paused ? 'Animation paused' : hardware ? systemNotes[system].title
+    : machine ? action + ' · ' + texts[active] : texts[active];
   const settled = machine && operationStation === 'projects' && operation === 'Clamped' && !paused;
   $('.dock-status').textContent =
     'Project ' + number(project) + ' of ' + String(count).padStart(2, '0') + (settled ? ' · Clamped' : '');
   dock.classList.toggle('is-exchanging', !!machine && active === 1 && !paused && !settled);
 }
 
-function updateScene(force = false) {
-  const key = [active, project, skill, milestone, paused].join('/');
+function selectedSystem() {
+  return active === 4 ? systems.find((input) => input.checked).value : 'overview';
+}
+function updateScene({ force = false, followDrive = false } = {}) {
+  const system = selectedSystem();
+  const key = [active, project, skill, milestone, paused, loadDrive, system].join('/');
   if (!force && previousScene === key) return;
   previousScene = key;
   const station = sections[active].id;
   const item = labels.skills[skill];
   root.dataset.station = station;
   explainer.classList.toggle('is-left', active === 1);
-  reading.textContent = active === 3 ? item.title : names[active];
+  const note = systemNotes[system];
+  reading.textContent = active === 3 ? item.title : note?.title ?? names[active];
   $('.explainer-desc').textContent =
-    active === 3 ? skills[skill].querySelector('.description').textContent : descriptions[active];
+    active === 3 ? skills[skill].querySelector('.description').textContent : note?.caption ?? descriptions[active];
   explainer.hidden = !machine && active !== 3;
-  machine?.select({ station, project, milestone, skill, level: item.level });
+  machine?.select({ station, project, milestone, skill, level: item.level, loadDrive, system, followDrive });
   updateTelemetry();
 }
 function togglePause(value) {
@@ -178,6 +199,7 @@ function showMode(state) {
   $('.model').classList.toggle('live', live);
   all('.live-instruction').forEach((el) => (el.hidden = !live));
   pause.hidden = !live;
+  driveCycle.hidden = !live;
   tour.hidden = !live;
   // Moving between inline images and one shared live view changes the
   // height of every previous section. Keep the same card under the reader.
@@ -193,7 +215,7 @@ function fallback(state = 'failed') {
   showMode(state);
   if (state === 'failed') status.textContent = 'Live 3D is unavailable. Showing station previews.';
   if (paused) togglePause(false);
-  updateScene(true);
+  updateScene({ force: true });
 }
 async function mountScene() {
   if (machine) return showMode('live');
@@ -220,7 +242,7 @@ async function mountScene() {
 
     if (!machine) return fallback('failed');
     showMode('live');
-    updateScene(true);
+    updateScene({ force: true });
   } catch (error) {
     failed(error);
   }
@@ -236,7 +258,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 // A card can already be in reach during a camera transition. A tap brings
 // its machine fully into view, without scrolling a long list back to the top.
 function focusStation(index) {
-  if (!machine || !mobile.matches || run) return;
+  if (!machine || (!mobile.matches && index !== 4) || run) return;
   const { top, span } = layout[index];
   const y = Math.max(top, Math.min(scrollY, top + span));
   if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: 'smooth' });
@@ -268,6 +290,56 @@ function chooseProject(index, manual = false) {
   }
   if (active >= 0) updateScene();
 }
+$('.lab-views').addEventListener('change', () => {
+  stopTour();
+  measureScroll();
+  focusStation(4);
+});
+
+// Keep the full list readable when scripts are unavailable.
+const serviceToggle = $('.service-toggle');
+if (serviceToggle) {
+  const extra = all('#service-list li').slice(Number(serviceToggle.dataset.limit));
+  const showAll = serviceToggle.textContent;
+  const section = $('#homelab');
+
+  function displayServices(expanded) {
+    for (const row of extra) row.hidden = !expanded;
+    serviceToggle.setAttribute('aria-expanded', String(expanded));
+    serviceToggle.textContent = expanded ? 'Show fewer services' : showAll;
+  }
+
+  displayServices(false);
+  serviceToggle.hidden = false;
+  serviceToggle.addEventListener('click', (event) => {
+    stopTour();
+    const expand = serviceToggle.getAttribute('aria-expanded') !== 'true';
+    displayServices(expand);
+    const top = section.offsetTop;
+    if (expand) {
+      // Reveal the next row below the fixed stage, keeping the camera at the lab.
+      const gap = parseFloat(getComputedStyle(root).scrollPaddingTop) || 0;
+      const delta = Math.max(0, extra[0].getBoundingClientRect().top - gap);
+      const limit = top + Math.max(0, section.offsetHeight - innerHeight);
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+      scrollTo({ top: Math.max(scrollY, Math.min(scrollY + delta, limit)), behavior });
+      if (event.detail === 0) {
+        extra[0].tabIndex = -1;
+        extra[0].focus({ preventScroll: true });
+      }
+    } else {
+      scrollTo({ top, behavior: 'instant' });
+    }
+    measureScroll();
+  });
+}
+
+driveCycle.addEventListener('click', () => {
+  stopTour();
+  loadDrive = !loadDrive;
+  focusStation(4);
+  updateScene({ followDrive: true });
+});
 $('.pager').hidden = count === 1;
 $('.prev').addEventListener('click', () => chooseProject(project - 1, true));
 $('.next').addEventListener('click', () => chooseProject(project + 1, true));
@@ -490,7 +562,18 @@ function startTour() {
           ],
         ]
       : []),
-    [() => go(4), 4400],
+    [
+      () => {
+        loadDrive = true;
+        systems[0].checked = true;
+        measureScroll();
+        go(4);
+        updateScene();
+      },
+      4200,
+      'Installed',
+    ],
+    [() => go(5), 4400],
     [stopTour, 0],
   ];
   function step() {
@@ -498,8 +581,10 @@ function startTour() {
     action();
     if (!run) return;
     const start = performance.now();
+    // The rack cycle includes the gantry handoff and two door movements.
+    const timeout = wait === 'Installed' ? 28000 : 18000;
     function check() {
-      if (wait && operation !== wait && performance.now() - start < 18000) tourTimer = setTimeout(check, 200);
+      if (wait && operation !== wait && performance.now() - start < timeout) tourTimer = setTimeout(check, 200);
       else tourTimer = setTimeout(step, wait ? 1250 : 0);
     }
     tourTimer = setTimeout(check, time);
