@@ -6,6 +6,7 @@
     "tab": "Running Services",
     "title": "Homelab · Drive transfer",
     "caption": "The gantry sets down a carrier. A six-axis robot keeps the drive level on its way to the rack.",
+    "previewSize": 8,
     "items": [
       {
         "name": "Stonkarr",

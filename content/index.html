@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dominik Polo — Industrial Software Developer</title>
+  <title>Dominik Polo — {{profileRole}}</title>
   <meta name="description" content="Industrial software developer in Kempten, Germany. Explore my work in PLC and NC programming, machine interfaces, Python and industrial automation.">
   <meta name="theme-color" content="#090d0b">
   <meta name="color-scheme" content="dark light">
@@ -11,7 +11,7 @@
   <link rel="canonical" href="https://polohub.de/">
   <meta property="og:url" content="https://polohub.de/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Dominik Polo — Industrial Software Developer">
+  <meta property="og:title" content="Dominik Polo — {{profileRole}}">
   <meta property="og:description" content="I program industrial gantries and build tools for the engineers who work with them. Explore my projects, career and skills.">
   <meta property="og:image" content="https://polohub.de/media/social-preview.png">
   <meta property="og:image:width" content="1200">
@@ -90,12 +90,12 @@
           <span class="eyebrow-line"></span>
           STATION 01 / INTRO
         </div>
-        <h1 id="hero-heading">Industrial<br>software<br><span>developer.</span></h1>
+        <h1 id="hero-heading">{{profileHeading}}</h1>
         <p class="hero-lead">
-          I’m <strong>Dominik Polo.</strong> I program linear loading gantries — from SINUMERIK NC and PLC logic to operator interfaces.
+          I’m <strong>Dominik Polo.</strong> {{profileIntro}}
         </p>
         <p class="hero-sub">
-          I also build Python tools that automate routine work for engineers.
+          {{profileFocus}}
         </p>
         <div class="hero-actions">
           <a class="cta-primary" href="#projects">
@@ -113,8 +113,8 @@
           </div>
           <figcaption>
             <strong>Dominik Polo</strong>
-            <span class="operator-role">Industrial Software Developer</span>
-            <span class="operator-tags">PLC · NC · HMI · PYTHON</span>
+            <span class="operator-role">{{profileRole}}</span>
+            <span class="operator-tags">{{profileTags}}</span>
           </figcaption>
         </figure>
       </div>

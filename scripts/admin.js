@@ -3,7 +3,7 @@ import { mkdir, rename, writeFile, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { build } from './build.js';
-import { InputError, contentFile, homelabFile, imagePattern, readContent, servicePreviewSize, uploadDir, validate } from './content.js';
+import { InputError, contentFile, homelabFile, imagePattern, profileFile, readContent, uploadDir, validate } from './content.js';
 import { file, json, listen, preview, send } from './local.js';
 
 const token = randomBytes(32).toString('hex');
@@ -65,11 +65,14 @@ async function save(req, res) {
     if (req.headers['if-match'] !== version(previous)) {
       return send(res, 409, 'The portfolio changed in another window. Reload before saving.');
     }
-    // Keep hardware changes independent of local CV/project edits. Both files
-    // share one revision, validation pass and preview build.
-    const { homelab, ...portfolio } = data;
-    const { homelab: oldLab, ...oldPortfolio } = previous;
-    for (const [file, next, old] of [[contentFile, portfolio, oldPortfolio], [homelabFile, homelab, oldLab]]) {
+    // Save only changed files under one revision, validation pass and preview build.
+    const { profile, homelab, ...portfolio } = data;
+    const { profile: oldProfile, homelab: oldLab, ...oldPortfolio } = previous;
+    for (const [file, next, old] of [
+      [contentFile, portfolio, oldPortfolio],
+      [profileFile, profile, oldProfile],
+      [homelabFile, homelab, oldLab],
+    ]) {
       if (JSON.stringify(next) === JSON.stringify(old)) continue;
       const temp = new URL(file.href + '.tmp');
       updates.push({ file, temp, old });
@@ -105,7 +108,7 @@ export async function admin(req, res, path) {
   if (req.method === 'GET') {
     if (path === '/api/content') {
       const data = await readContent();
-      return json(res, { data, version: version(data), token, servicePreviewSize });
+      return json(res, { data, version: version(data), token });
     }
     if (path.startsWith('/images/') && imagePattern.test(path.slice(8))) {
       return file(res, fileURLToPath(new URL(path.slice(8), uploadDir)));

@@ -12,13 +12,15 @@
 <body>
   <header>
     <div><strong>Portfolio editor</strong><span>Local only</span></div>
-    <div><a href="/preview/" target="_blank" rel="noopener noreferrer">Preview saved site ↗</a>
+    <div><a href="/preview/" target="_blank" rel="noopener noreferrer">Preview saved site
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
       <button class="primary" type="button" id="save" disabled>Save &amp; build</button>
     </div>
   </header>
   <main>
     <p id="message" role="status">Loading portfolio…</p>
     <div class="categories" role="group" aria-label="Portfolio section">
+      <button type="button" data-section="profile">Profile</button>
       <button type="button" data-section="projects">Projects</button>
       <button type="button" data-section="career">Career &amp; education</button>
       <button type="button" data-section="skills">Skills</button>

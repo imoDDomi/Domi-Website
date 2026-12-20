@@ -81,6 +81,7 @@ test('build publishes the entire numbered list without service artwork, includin
   const { sandbox, output } = await isolatedBuild(async (root) => {
     const path = join(root, 'content/homelab.json');
     const lab = JSON.parse(await readFile(path));
+    lab.services.previewSize = 8;
     lab.services.items = Array.from({ length: 9 }, (_, i) => ({
       name: 'Sync ' + i, purpose: 'File sync', logo: 'syncthing',
     }));

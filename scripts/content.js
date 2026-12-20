@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
+export const profileFile = new URL('../content/profile.json', import.meta.url);
 export const contentFile = new URL('../content/portfolio.json', import.meta.url);
 export const homelabFile = new URL('../content/homelab.json', import.meta.url);
 export const uploadDir = new URL('../content/uploads/', import.meta.url);
@@ -77,8 +78,6 @@ function labView(view, id) {
   };
 }
 
-export const servicePreviewSize = 8;
-
 function services(view) {
   if (!Array.isArray(view?.items) || view.items.length > 100)
     throw new InputError('Keep up to 100 services in the shared list.');
@@ -90,7 +89,10 @@ function services(view) {
     seen.add(name.toLowerCase());
     return { name, purpose };
   });
-  return { ...labView(view, 'services'), items };
+  const previewSize = view.previewSize === undefined ? 8 : view.previewSize;
+  if (!Number.isInteger(previewSize) || previewSize < 1 || previewSize > 100)
+    throw new InputError('Choose between 1 and 100 services for the initial list.');
+  return { ...labView(view, 'services'), previewSize, items };
 }
 
 function homelab(input) {
@@ -140,11 +142,21 @@ export function validate(data) {
       }
     });
   }
+  const profile = data.profile;
+  result.profile = {
+    heading: field(profile?.heading, 'profile heading', 72),
+    intro: field(profile.intro, 'introduction', 260),
+    focus: field(profile.focus, 'additional focus', 180),
+    role: field(profile.role, 'profile role', 72),
+    tags: field(profile.tags, 'profile skills', 120),
+  };
   result.homelab = homelab(data.homelab);
   return result;
 }
 
 export async function readContent() {
-  const [portfolio, lab] = await Promise.all([contentFile, homelabFile].map((file) => readFile(file, 'utf8')));
-  return validate({ ...JSON.parse(portfolio), homelab: JSON.parse(lab) });
+  const [portfolio, profile, homelab] = await Promise.all(
+    [contentFile, profileFile, homelabFile].map(async (file) => JSON.parse(await readFile(file, 'utf8'))),
+  );
+  return validate({ ...portfolio, profile, homelab });
 }

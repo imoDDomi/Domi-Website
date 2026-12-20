@@ -47,6 +47,7 @@ test('HTML content and accessible labels are escaped, including a one-project si
 
 test('one shared service list, camera text and hardware use escaped editor fields', async () => {
   const data = await readContent();
+  data.homelab.services.previewSize = 8;
   const { unraid, truenas, desktop } = data.homelab;
   unraid.parts = [
     { label: 'Chip <x>', value: 'CPU & memory\nsecond line' },
@@ -87,9 +88,10 @@ test('one shared service list, camera text and hardware use escaped editor field
   assert.match(markup(), /Not measured yet/);
 });
 
-test('only lists longer than eight get an expander and the count follows the content', async () => {
+test('the default preview holds eight services and the count follows the content', async () => {
   const data = await readContent();
   const items = [];
+  delete data.homelab.services.previewSize;
   data.homelab.services.items = items;
   const markup = () => render('{{labTabs}}{{homelab}}', validate(data));
   for (let i = 1; i <= 100; i++) {
@@ -120,6 +122,31 @@ test('invalid homelab drafts fail before building', async () => {
   data.homelab.services.items = [];
   for (const parts of [[], [null], [{ label: 'CPU', value: ' ' }]]) {
     data.homelab.desktop.parts = parts;
+    assert.throws(() => validate(data), InputError);
+  }
+});
+
+test('profile text stays escaped in both HTML and title attributes', async () => {
+  const data = await readContent();
+  data.profile.heading = 'Hardware\n<skills>';
+  data.profile.tags = 'PLC & CAD';
+  data.profile.role = 'Test "role"';
+  const markup = render('{{profileHeading}} {{profileTags}} {{profileRole}}', validate(data));
+  assert.equal(markup, 'Hardware<br><span>&lt;skills&gt;</span> PLC &amp; CAD Test &quot;role&quot;');
+  data.profile.tags = ' '.repeat(5);
+  assert.throws(() => validate(data), InputError);
+});
+
+test('service preview length is editable within the list limits', async () => {
+  const data = await readContent();
+  const view = data.homelab.services;
+  view.items = [{ name: 'A', purpose: 'Storage' }, { name: 'B', purpose: 'Sync' }];
+  view.previewSize = 1;
+  assert.match(render('{{homelab}}', validate(data)), /data-limit="1" hidden>Show all 2 services/);
+  view.previewSize = 2;
+  assert.doesNotMatch(render('{{homelab}}', validate(data)), /service-toggle/);
+  for (const invalid of [-1, 0, '5', 1.5, 101, null]) {
+    view.previewSize = invalid;
     assert.throws(() => validate(data), InputError);
   }
 });

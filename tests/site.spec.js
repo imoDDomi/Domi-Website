@@ -7,7 +7,7 @@ import sharp from 'sharp';
 import { readContent } from '../scripts/content.js';
 import { slotX } from '../assets/motion.js';
 
-let editor, site, base, local, sandbox;
+let editor, site, base, local, sandbox, portfolio;
 async function serve(server) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return 'http://127.0.0.1:' + server.address().port;
@@ -15,6 +15,7 @@ async function serve(server) {
 
 // Exercise real uploads and builds only in a disposable copy.
 test.beforeAll(async () => {
+  portfolio = await readContent();
   sandbox = await mkdtemp(join(process.cwd(), '.build-test-'));
   for (const dir of ['scripts', 'admin', 'content', 'media', 'assets', 'licenses', 'LICENSE', 'robots.txt']) {
     await cp(dir, join(sandbox, dir), { recursive: true });
@@ -66,13 +67,11 @@ test('local assets, no tracking, navigation, both themes, legal notices and alwa
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await audit(page);
   await page.locator('nav a[href="#skills"]').click();
-  await expect(page.locator('.skill')).toHaveCount(12);
-  for (const [title, level] of [
-    ['AI workflows', 4],
-    ['Databases', 3],
-    ['Docker & self-hosting', 4],
-  ]) {
-    const button = page.locator('.skill').filter({ hasText: title });
+  await expect(page.locator('.skill')).toHaveCount(portfolio.skills.length);
+  for (const i of new Set([0, Math.floor(portfolio.skills.length / 2), portfolio.skills.length - 1])) {
+    const { title, level } = portfolio.skills[i];
+    const button = page.locator('.skill').nth(i);
+    await expect(button.locator('strong')).toHaveText(title);
     await button.focus();
     await page.keyboard.press('Enter');
     await expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -95,22 +94,33 @@ test('project keyboard controls wrap, with private work kept abstract', async ({
   // Wait for the initial fragment navigation before sending arrow keys.
   await expect(page.locator('html')).toHaveAttribute('data-station', 'projects');
   await expect(page.locator('.project:visible')).toHaveId('project-1');
+  const { projects } = portfolio;
+  if (projects.length === 1) {
+    await expect(page.locator('.pager')).toBeHidden();
+    return;
+  }
   await page.locator('.tabs button').first().focus();
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= projects.length; i++) {
     await page.keyboard.press('ArrowRight');
     const card = page.locator('.project:visible');
-    await expect(card).toHaveId('project-' + ((i % 5) + 1));
+    const index = i % projects.length;
+    const project = projects[index];
+    await expect(card).toHaveId('project-' + (index + 1));
+    await expect(card.locator('h3')).toHaveText(project.title);
     await expect(page.locator('.tabs button[aria-pressed=true]')).toBeFocused();
-    if ([1, 4].includes(i)) {
+    if (project.visibility === 'public') await expect(card.locator('a')).toHaveAttribute('href', project.repo);
+    else {
       await expect(card.locator('a')).toHaveCount(0);
-      await expect(card.locator('.private')).toBeVisible();
-    } else await expect(card.locator('a')).toHaveAttribute('href', /^https:\/\/github.com\/imoDDomi\//);
+      await expect(card.locator('.private')).toHaveText(
+        project.visibility === 'confidential' ? 'Confidential work' : 'Private repository',
+      );
+    }
   }
   await page.keyboard.press('End');
-  await expect(page.locator('.project:visible .private')).toHaveText('Confidential work');
+  await expect(page.locator('.project:visible')).toHaveId('project-' + projects.length);
   await page.keyboard.press('Home');
   await page.getByRole('button', { name: 'Previous project' }).click();
-  await expect(page.locator('.project:visible')).toHaveId('project-5');
+  await expect(page.locator('.project:visible')).toHaveId('project-' + projects.length);
 });
 
 test('no JavaScript still exposes all content and contact links', async ({ browser }) => {
@@ -120,8 +130,8 @@ test('no JavaScript still exposes all content and contact links', async ({ brows
   });
   const page = await context.newPage();
   await page.goto(base);
-  await expect(page.locator('.project:visible')).toHaveCount(5);
-  await expect(page.locator('.skill:visible')).toHaveCount(12);
+  await expect(page.locator('.project:visible')).toHaveCount(portfolio.projects.length);
+  await expect(page.locator('.skill:visible')).toHaveCount(portfolio.skills.length);
   for (const name of ['unraid', 'truenas', 'desktop', 'services']) {
     await page.locator('.lab-views label:has(input[value="' + name + '"])').click();
     await expect(page.locator('.lab-specs [data-system]:visible')).toHaveAttribute('data-system', name);
@@ -164,7 +174,7 @@ test('mobile menu, touch, swipe and short viewports', async ({ browser, browserN
   await page.locator('.menu').tap();
   await page.locator('nav a[href="#skills"]').tap();
   await page.locator('.skill').nth(3).tap();
-  await expect(page.locator('.reading')).toContainText('AI workflows');
+  await expect(page.locator('.reading')).toContainText(portfolio.skills[3].title);
   for (const [width, height] of [
     [320, 568],
     [375, 667],
@@ -251,8 +261,10 @@ test('public server excludes editor and data, local editor rejects foreign reque
     '/api/content',
     '/scripts/admin.js',
     '/content/portfolio.json',
+    '/content/profile.json',
     '/content/homelab.json',
     '/homelab.json',
+    '/profile.json',
     '/.git/config',
     '/package.json',
   ]) {
@@ -297,15 +309,18 @@ test('editor persists CV, levels, project, upload and removal in an isolated bui
   request,
 }) => {
   await page.goto(local);
-  await expect(page.locator('#entries button')).toHaveCount(5);
+  await expect(page.locator('#entries button')).toHaveCount(portfolio.projects.length);
   await audit(page);
   await page.getByText('Career & education').click();
   await page.getByLabel('Period').fill('2025 — Present');
   await page.locator('[data-section=skills]').click();
   await page.getByLabel('Level out of five').selectOption('2');
   await page.locator('[data-section=projects]').click();
-  await page.getByText('Interface documentation').click();
-  await expect(page.locator('input[type=file], input[name=repo]')).toHaveCount(0);
+  const confidential = portfolio.projects.findIndex((project) => project.visibility === 'confidential');
+  if (confidential !== -1) {
+    await page.locator('#entries button').nth(confidential).click();
+    await expect(page.locator('input[type=file], input[name=repo]')).toHaveCount(0);
+  }
   await page.getByText('+ Add project').click();
   await page.getByLabel('Title').fill('Test <project>');
   await page.getByLabel('Description').fill('Preview with a local image.');
@@ -323,11 +338,11 @@ test('editor persists CV, levels, project, upload and removal in an isolated bui
   await page.locator('#save').click();
   await expect(page.locator('#message')).toContainText('Saved locally');
   await page.reload();
-  await expect(page.locator('#entries button').nth(4)).toHaveText('Test <project>');
+  await expect(page.locator('#entries button').nth(portfolio.projects.length - 1)).toHaveText('Test <project>');
   await page.goto(local + '/preview/');
   await expect(page.locator('.period').first()).toHaveText('2025 — Present');
   await expect(page.locator('.skill').first()).toHaveAttribute('data-level', '2');
-  await page.locator('.tabs button').nth(4).click();
+  await page.locator('.tabs button').nth(portfolio.projects.length - 1).click();
   await expect(page.locator('.project:visible a')).toHaveAttribute(
     'href',
     'https://example.org/team/project',
@@ -352,7 +367,7 @@ test.describe('Running Services on a phone', () => {
 
   test('expands in place, keeps the next service in view and collapses back to the lab', async ({ page }) => {
     const { homelab } = await readContent();
-    const { items } = homelab.services;
+    const { items, previewSize } = homelab.services;
     const remote = [];
     page.on('request', (req) => {
       if (!req.url().startsWith(base + '/')) remote.push(req.url());
@@ -370,26 +385,31 @@ test.describe('Running Services on a phone', () => {
     const toggle = list.locator('.service-toggle');
     const rows = list.locator('li:visible');
     await expect(list.locator('img')).toHaveCount(0);
+    if (items.length <= previewSize) {
+      await expect(rows).toHaveCount(items.length);
+      await expect(toggle).toHaveCount(0);
+      return;
+    }
     await expect(toggle).toHaveText(`Show all ${items.length} services`);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(rows).toHaveCount(8);
-    await expect(rows.locator('strong')).toHaveText(items.slice(0, 8).map((s) => s.name));
+    await expect(rows).toHaveCount(previewSize);
+    await expect(rows.locator('strong')).toHaveText(items.slice(0, previewSize).map((s) => s.name));
     await toggle.tap();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(toggle).toHaveText('Show fewer services');
     await expect(rows).toHaveCount(items.length);
     await expect(rows.locator('strong')).toHaveText(items.map((s) => s.name));
     await expect(rows.locator('.line-purpose')).toHaveText(items.map((s) => s.purpose));
-    await expect(rows.nth(8).locator('.line-number')).toHaveText('09');
-    await expect(rows.nth(8)).toBeInViewport({ ratio: 1 });
-    const firstNewRow = await rows.nth(8).boundingBox();
+    await expect(rows.nth(previewSize).locator('.line-number')).toHaveText(String(previewSize + 1).padStart(2, '0'));
+    await expect(rows.nth(previewSize)).toBeInViewport({ ratio: 1 });
+    const firstNewRow = await rows.nth(previewSize).boundingBox();
     const stage = await page.locator('.gantry-explainer').boundingBox() ?? await page.locator('.site-header').boundingBox();
     const hud = await page.locator('.director-hud').boundingBox();
     expect(firstNewRow.y).toBeGreaterThanOrEqual(stage.y + stage.height - 1);
     expect(firstNewRow.y + firstNewRow.height).toBeLessThan(hud.y);
     await expect(page.locator('html')).toHaveAttribute('data-station', 'homelab');
     await toggle.tap();
-    await expect(rows).toHaveCount(8);
+    await expect(rows).toHaveCount(previewSize);
     await expect(rows.first()).toBeInViewport({ ratio: 1 });
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('html')).toHaveAttribute('data-station', 'homelab');
@@ -401,9 +421,11 @@ test('the service list supports keyboard navigation without WebGL', async ({ pag
   await page.route('**/assets/factory-3d*.js', (route) => route.abort());
   await page.goto(base + '/#homelab');
   const toggle = page.locator('.service-toggle');
+  const { items, previewSize } = portfolio.homelab.services;
+  if (items.length <= previewSize) return expect(toggle).toHaveCount(0);
   await toggle.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#service-list li').nth(8)).toBeFocused();
+  await expect(page.locator('#service-list li').nth(previewSize)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(toggle).toBeFocused();
   await page.keyboard.press('Space');
@@ -411,10 +433,134 @@ test('the service list supports keyboard navigation without WebGL', async ({ pag
   await expect(toggle).toBeFocused();
 });
 
+// Each scenario edits the real local UI in our disposable site, then restores its input.
+async function withEditorDraft(request, exercise) {
+  const endpoint = local + '/api/content';
+  const state = async () => (await request.get(endpoint)).json();
+  const original = await state();
+  try {
+    await exercise(original.data);
+  } finally {
+    const { token, version } = await state();
+    const result = await request.post(endpoint, {
+      headers: { origin: local, 'x-editor-token': token, 'if-match': version },
+      data: original.data,
+    });
+    expect(result.ok()).toBe(true);
+  }
+}
+
+test('all three fixed devices support component changes, reordering and removal from a phone', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/assets/factory-3d*.js', (route) => route.abort());
+  await withEditorDraft(request, async ({ homelab }) => {
+    const devices = [['unraid', 'Unraid'], ['truenas', 'TrueNAS SCALE'], ['desktop', 'Desktop PC']];
+    const select = (name) => page.locator('#entries').getByRole('button', { name, exact: true }).click();
+    const open = async () => {
+      await page.goto(local);
+      await page.locator('[data-section=homelab]').click();
+      await expect(page.locator('#entries button')).toHaveCount(4);
+      await expect(page.locator('#add')).toBeHidden();
+      await expect(page.locator('.order')).toBeHidden();
+    };
+    const save = async () => {
+      await page.locator('#save').click();
+      await expect(page.locator('#message')).toContainText('Saved locally');
+    };
+    await open();
+    await page.getByLabel('Services shown before expanding').fill('2');
+    await expect(page.locator('.preview-divider + .service-row')).toHaveAttribute('aria-label', 'service 3');
+    for (const [id, name] of devices) {
+      await select(name);
+      const n = homelab[id].parts.length;
+      await expect(page.locator('.inventory-heading')).toContainText('Components · ' + n);
+      await page.getByRole('button', { name: '+ Add component' }).click();
+      const last = page.locator('.inventory-row').last();
+      await last.getByLabel('Component', { exact: true }).fill('Expansion');
+      await last.getByLabel('Specification').fill('Test board');
+      await page.getByRole('button', { name: `Move component ${n + 1} up` }).click();
+      await page.locator('.inventory-row').nth(n - 1).getByLabel('Specification').fill(name + ' · A & B\nSlot 2');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await save();
+    await page.goto(local + '/preview/#homelab');
+    await expect(page.locator('.lab-services li:visible')).toHaveCount(2);
+    for (const [id, name] of devices) {
+      await page.locator(`.lab-views label:has([value="${id}"])`).click();
+      const parts = page.locator('.lab-parts:visible');
+      const i = homelab[id].parts.length - 1;
+      await expect(parts.locator('dt').nth(i)).toHaveText('Expansion');
+      await expect(parts.locator('dd').nth(i)).toContainText(name + ' · A & B');
+      await expect(parts.locator('dd').nth(i).locator('br')).toHaveCount(1);
+    }
+    await open();
+    page.on('dialog', (dialog) => dialog.accept());
+    for (const [id, name] of devices) {
+      await select(name);
+      const n = homelab[id].parts.length;
+      const row = page.locator('.inventory-row').nth(n - 1);
+      await expect(row.getByLabel('Specification')).toHaveValue(name + ' · A & B\nSlot 2');
+      await page.getByRole('button', { name: `Delete component ${n}`, exact: true }).click();
+    }
+    await save();
+    const { data } = await (await request.get(local + '/api/content')).json();
+    for (const [id] of devices) expect(data.homelab[id]).toEqual(homelab[id]);
+  });
+});
+
+test('profile highlights, new skills and milestones survive editing and a rebuild', async ({ page, request }) => {
+  await page.route('**/assets/factory-3d*.js', (route) => route.abort());
+  await withEditorDraft(request, async ({ skills, career }) => {
+    await page.goto(local);
+    await page.locator('[data-section=profile]').click();
+    await page.getByLabel('Headline').fill('Hardware\n& software');
+    await page.getByLabel('Highlighted skills').fill('PLC · CAD · Test <skill>');
+    await page.getByLabel('Job title').fill('Test engineer');
+    await audit(page);
+    await page.locator('[data-section=skills]').click();
+    await page.locator('#add').click();
+    await page.getByLabel('Title').fill('Extra skill');
+    await page.getByLabel('Level out of five').selectOption('4');
+    await page.getByLabel('Description').fill('Practice and testing.');
+    await page.locator('#up').click();
+    await page.locator('[data-section=career]').click();
+    await page.locator('#add').click();
+    await page.getByLabel('Title').fill('Extra milestone');
+    await page.getByLabel('Organization').fill('Test workshop');
+    await page.getByLabel('Period').fill('2026');
+    await page.getByLabel('Description').fill('Hands-on experience.');
+    await page.locator('#save').click();
+    await expect(page.locator('#message')).toContainText('Saved locally');
+    await page.goto(local + '/preview/');
+    await expect(page).toHaveTitle(/Test engineer/);
+    await expect(page.locator('#hero-heading span')).toHaveText('& software');
+    await expect(page.locator('.operator-tags')).toHaveText('PLC · CAD · Test <skill>');
+    await expect(page.locator('.skill')).toHaveCount(skills.length + 1);
+    const added = page.locator('.skill').nth(skills.length - 1);
+    await expect(added).toContainText('Extra skill');
+    await expect(added).toHaveAttribute('data-level', '4');
+    await expect(page.locator('.milestone')).toHaveCount(career.length + 1);
+    await expect(page.locator('.milestone').filter({ hasText: 'Extra milestone' })).toContainText('Test workshop');
+    await page.goto(local);
+    page.on('dialog', (dialog) => dialog.accept());
+    for (const [section, title] of [['skills', 'Extra skill'], ['career', 'Extra milestone']]) {
+      await page.locator(`[data-section=${section}]`).click();
+      await page.getByRole('button', { name: title }).click();
+      await page.locator('#delete').click();
+    }
+    await page.locator('#save').click();
+    await expect(page.locator('#message')).toContainText('Saved locally');
+    const { data } = await (await request.get(local + '/api/content')).json();
+    expect(data.skills).toEqual(skills);
+    expect(data.career).toEqual(career);
+  });
+});
+
 test('editor shows which services are visible before expanding the list', async ({ page }) => {
   const { homelab } = await readContent();
   await page.goto(local);
   await page.locator('[data-section=homelab]').click();
+  await page.getByLabel('Services shown before expanding').fill('8');
   const divider = page.getByText('Shown when visitors expand the list');
   await expect(divider).toBeVisible();
   const ninth = page.getByLabel('Service name 9', { exact: true });
@@ -433,6 +579,7 @@ test('homelab editor saves station text, ordered services, components and measur
   });
   const original = await readFile(join(sandbox, 'content/portfolio.json'), 'utf8');
   const draft = structuredClone(initial.data);
+  draft.homelab.services.previewSize = 8;
   draft.homelab.services.items = [{ name: 'Sample', purpose: 'Storage' }];
   draft.homelab.unraid.parts = [{ label: 'CPU', value: 'Processor' }];
   try {
@@ -457,6 +604,7 @@ test('homelab editor saves station text, ordered services, components and measur
     await choose('Unraid');
     await expect(page.getByRole('button', { name: 'Delete component 1' })).toBeDisabled();
     await audit(page);
+    await page.getByText('Tab and camera text').click();
     await page.getByLabel('Camera title').fill('Rack & NAS');
     await page.getByLabel('Camera caption').fill('Card <test> · Processor');
     await page.getByLabel('Average draw (W)').fill('27.5');
@@ -494,11 +642,11 @@ test('homelab editor saves station text, ordered services, components and measur
     await expect(page.locator('.lab-services .line-purpose').first()).toHaveText('Monitoring');
     await expect(page.locator('.service-toggle')).toHaveCount(0);
     await expect(page.locator('.lab-services li').last()).toContainText('Sample');
-    await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
+    await page.locator('.lab-views label:has([value=unraid])').click();
     await expect(page.locator('.lab-services')).toBeHidden();
     await expect(page.locator('.lab-parts:visible')).toHaveAccessibleName('Rack & NAS');
     await expect(page.locator('.lab-energy:visible')).toContainText('240.9 kWh/year');
-    await page.locator('.lab-views label').filter({ hasText: 'TrueNAS' }).click();
+    await page.locator('.lab-views label:has([value=truenas])').click();
     await expect(page.locator('.lab-energy:visible')).toHaveText('Not measured yet');
     await edit();
     page.on('dialog', (dialog) => dialog.accept());
@@ -527,8 +675,8 @@ test('missing 3D module leaves navigation, skill ratings and the still usable', 
   await expect(page.locator('.pause')).toBeHidden();
   await page.locator('nav a[href="#skills"]').click();
   await page.locator('.skill').nth(3).click();
-  await expect(page.locator('.reading')).toContainText('AI workflows');
-  await expect(page.locator('.phase')).toHaveText('Level 4/5');
+  await expect(page.locator('.reading')).toContainText(portfolio.skills[3].title);
+  await expect(page.locator('.phase')).toHaveText(`Level ${portfolio.skills[3].level}/5`);
 });
 
 // Expose the scene only in the test page, keeping production globals clean.
@@ -603,7 +751,7 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
   await visit('homelab');
   await expect(page.locator('.lab-services')).toBeVisible();
   await expect(page.locator('.lab-footer')).toBeHidden();
-  await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
+  await page.locator('.lab-views label:has([value=unraid])').click();
   for (const [view, x] of [['unraid', 24], ['truenas', 27], ['desktop', 29]]) {
     const table = page.locator('.lab-specs dl:visible');
     await expect(table).toHaveAttribute('data-system', view);
@@ -623,7 +771,7 @@ test('one continuous line carries loads through CNC, career, skills and homelab'
   await expect(page.locator('.lab-footer')).toBeHidden();
   const lab = await settle('Installed', 4);
   expect(lab.position[0]).toBeGreaterThan(gauge.position[0]);
-  await page.locator('.lab-views label').filter({ hasText: 'Unraid' }).click();
+  await page.locator('.lab-views label:has([value=unraid])').click();
   await expect(page.locator('.drive-cycle')).toBeEnabled();
   await page.waitForFunction(() => window.samples.at(-1).position[2] < 9);
   await page.locator('.drive-cycle').click();
@@ -686,7 +834,7 @@ test('high-density non-touch displays keep a sharp hall, skill display and fallb
       document.getElementById('skills').scrollIntoView({ behavior: 'instant' });
       document.querySelectorAll('.skill')[3].focus({ preventScroll: true });
     });
-    await expect(page.locator('.phase')).toHaveText('Level 4/5');
+    await expect(page.locator('.phase')).toHaveText(`Level ${portfolio.skills[3].level}/5`);
     await expect(page.locator('.hud-live-text')).toContainText('Measured', { timeout: 21000 });
     await expect(canvas).toHaveJSProperty('width', 1170);
     await page.locator('.theme').click();
@@ -767,7 +915,7 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     expect(compact.y + compact.height).toBeLessThan(area.height - 30);
     await checkFloorClearance();
     await page.locator('.skill').nth(3).tap();
-    await expect(page.locator('.reading')).toContainText('AI workflows');
+    await expect(page.locator('.reading')).toContainText(portfolio.skills[3].title);
     await page.waitForFunction(
       () => window.readModel().phase === 'Measured' && window.readModel().skill === 3,
     );
@@ -786,11 +934,11 @@ test('mobile 3D starts, moves real loads and recovers at the selected station', 
     await expect(page.locator('html')).toHaveAttribute('data-station', 'skills');
     await page.evaluate(() => window.loss.restoreContext());
     await expect(live).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('.reading')).toContainText('AI workflows');
+    await expect(page.locator('.reading')).toContainText(portfolio.skills[3].title);
     await page.setViewportSize({ width: 956, height: 440 });
     await page.waitForFunction(() => Math.abs(window.readModel().progress - 3) < 0.001);
     await expect(page.locator('.skill').nth(3)).toBeInViewport();
-    await expect(page.locator('.reading')).toContainText('AI workflows');
+    await expect(page.locator('.reading')).toContainText(portfolio.skills[3].title);
     const landscape = await live.boundingBox();
     const card = await page.locator('#skills h2').boundingBox();
     expect(landscape.x).toBeGreaterThanOrEqual(card.x + card.width);

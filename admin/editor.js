@@ -21,10 +21,10 @@ if (!response.ok) {
   message('Could not load the portfolio. Check the terminal and reload.', true);
   throw new Error('Editor unavailable');
 }
-const { data, token, servicePreviewSize, version: initial } = await response.json();
+const { data, token, version: initial } = await response.json();
 let version = initial;
 const entries = () => section === 'homelab' ? labViews : data[section];
-const current = () => entries()[index];
+const current = () => section === 'profile' ? data.profile : entries()[index];
 
 function changed() {
   dirty = true;
@@ -77,6 +77,15 @@ function field(key, title, options = {}) {
   return control;
 }
 
+function profileFields() {
+  $('h1').textContent = 'Edit profile';
+  field('heading', 'Headline (last line highlighted)', { multiline: true, max: 72 });
+  field('intro', 'Introduction after your name', { multiline: true, max: 260 });
+  field('focus', 'Additional focus', { multiline: true, max: 180 });
+  field('role', 'Job title on profile and browser tab', { max: 72 });
+  field('tags', 'Highlighted skills on profile', { max: 120 });
+}
+
 function labFields() {
   const { id, title } = current();
   const software = id === 'services';
@@ -86,25 +95,29 @@ function labFields() {
   const kind = software ? 'service' : 'component';
   $('h1').textContent = software ? title : title + ' hardware';
 
+  const text = element('details');
+  text.append(element('summary', software ? 'Station text' : 'Tab and camera text'));
   if (software) {
-    const text = element('details');
-    text.append(element('summary', 'Station text'));
     field('eyebrow', 'Station label', { item: lab, parent: text, max: 48 });
     field('heading', 'Heading', { item: lab, parent: text, max: 48 });
     field('intro', 'Introduction', { item: lab, parent: text, multiline: true, max: 260 });
-    form.append(text);
   }
   const heading = element('div');
   heading.className = 'lab-heading';
-  form.append(heading);
+  text.append(heading);
   field('tab', 'Tab label', { item: system, parent: heading, max: 20 });
   field('title', 'Camera title', { item: system, parent: heading, max: 60 });
-  field('caption', 'Camera caption', { item: system, max: 160, multiline: true });
+  field('caption', 'Camera caption', { item: system, parent: text, max: 160, multiline: true });
+  form.append(text);
   if (software) {
-    form.append(element('p',
-      `Visitors see the first ${servicePreviewSize} services by default. Use the arrows to reorder them. ` +
-      'List each service once. Keep hostnames, ports and credentials private. An empty list hides this tab.',
-    ));
+    const limit = field('previewSize', 'Services shown before expanding', { item: system, type: 'number' });
+    limit.min = '1';
+    limit.max = '100';
+    limit.addEventListener('input', () => {
+      form.querySelector('.preview-divider')?.remove();
+      if (limit.validity.valid) markPreviewEnd();
+    });
+    form.append(element('p', 'Use the arrows to reorder services. List each service once. Keep hostnames, ports and credentials private. An empty list hides this tab.'));
   } else if (id !== 'desktop') {
     const watts = field('watts', 'Average draw (W)', {
       item: system, type: 'number', optional: true,
@@ -124,12 +137,34 @@ function labFields() {
     form.append(estimate);
   }
 
+  function markPreviewEnd() {
+    const row = form.querySelectorAll('.service-row')[system.previewSize];
+    if (!row) return;
+    const divider = element('strong', 'Shown when visitors expand the list');
+    divider.className = 'preview-divider';
+    row.before(divider);
+  }
+
   function refresh(position) {
     changed();
     render();
     const target = form.querySelectorAll('.inventory-row')[position]?.querySelector('input, select') ?? $('#add-row');
     target.focus();
   }
+  const toolbar = element('div');
+  toolbar.className = 'inventory-heading';
+  toolbar.append(element('strong', (software ? 'Services' : 'Components') + ' · ' + rows.length));
+  const add = element('button', '+ Add ' + kind);
+  add.id = 'add-row';
+  add.type = 'button';
+  add.disabled = rows.length >= 100;
+  add.onclick = () => {
+    rows.push(software ? { name: '', purpose: '' } : { label: '', value: '' });
+    refresh(rows.length - 1);
+  };
+  toolbar.append(add);
+  form.append(toolbar);
+
   rows.forEach((item, i) => {
     const row = element('div');
     row.className = 'inventory-row';
@@ -137,7 +172,6 @@ function labFields() {
     row.setAttribute('role', 'group');
     row.setAttribute('aria-label', name);
     if (software) {
-      if (i === servicePreviewSize) form.append(element('strong', 'Shown when visitors expand the list'));
       row.classList.add('service-row');
       field('name', 'Service name ' + (i + 1), { item, parent: row, name: 'name-' + i, max: 48 });
       field('purpose', 'Purpose', { item, parent: row, name: 'detail-' + i, max: 96 });
@@ -170,15 +204,7 @@ function labFields() {
     row.append(actions);
     form.append(row);
   });
-  const add = element('button', '+ Add ' + kind);
-  add.id = 'add-row';
-  add.type = 'button';
-  add.disabled = rows.length >= 100;
-  add.onclick = () => {
-    rows.push(software ? { name: '', purpose: '' } : { label: '', value: '' });
-    refresh(rows.length - 1);
-  };
-  form.append(add);
+  if (software) markPreviewEnd();
 }
 
 function projectFields() {
@@ -262,6 +288,10 @@ function render() {
   });
   const list = $('#entries');
   list.replaceChildren();
+  form.replaceChildren();
+  $('aside').hidden = section === 'profile';
+  $('.order').hidden = section === 'profile' || section === 'homelab';
+  if (section === 'profile') return profileFields();
   entries().forEach((item, i) => {
     const button = element('button', item.title || 'Untitled');
     button.setAttribute('aria-pressed', String(i === index));
@@ -269,13 +299,17 @@ function render() {
       index = i;
       render();
       list.children[i].focus({ preventScroll: true });
+      const panel = $('#edit');
+      const top = panel.getBoundingClientRect().top;
+      if (top < $('#message').getBoundingClientRect().bottom || top > innerHeight / 2)
+        panel.scrollIntoView({ block: 'start', behavior: 'instant' });
     };
     list.append(button);
   });
-  form.replaceChildren();
-  $('#add').hidden = $('.order').hidden = section === 'homelab';
+  $('#add').hidden = section === 'homelab';
   if (section === 'homelab') return labFields();
   $('#add').textContent = '+ Add ' + labels[section];
+  $('#add').disabled = entries().length >= 100;
   $('h1').textContent = 'Edit ' + labels[section];
   $('#up').disabled = !index;
   $('#down').disabled = index === entries().length - 1;
@@ -327,7 +361,10 @@ $('#up').onclick = () => move(-1);
 $('#down').onclick = () => move(1);
 
 async function save() {
-  if (busy || !dirty || !form.reportValidity()) return;
+  if (busy || !dirty) return;
+  const invalid = form.querySelector('details:has(:invalid)');
+  if (invalid) invalid.open = true;
+  if (!form.reportValidity()) return;
   lock(true);
   message('Building site…');
   try {

@@ -722,6 +722,7 @@ a:focus-visible,
 
 /* Larger, Confident Operator Portrait Card */
 .operator-badge {
+  max-width: 100%;
   margin: 28px 0 0;
   padding: 12px 22px 12px 12px;
   border-radius: 18px;
@@ -750,6 +751,7 @@ a:focus-visible,
 }
 
 .operator-badge figcaption {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;

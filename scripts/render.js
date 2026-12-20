@@ -1,4 +1,4 @@
-import { servicePreviewSize, systems } from './content.js';
+import { systems } from './content.js';
 
 const escapeMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (text) => text.replace(/[&<>"']/g, (char) => escapeMap[char]);
@@ -64,15 +64,15 @@ function labTabs(lab) {
   }).join('\n');
 }
 
-function serviceList({ tab, items }) {
+function serviceList({ tab, previewSize, items }) {
   if (!items.length) return '';
   const rows = items.map(({ name, purpose }, i) =>
     `<li><span class="line-number" aria-hidden="true">${number(i)}</span>
       <strong>${escape(name)}</strong><span class="line-purpose">${escape(purpose)}</span></li>`,
   );
-  const toggle = items.length > servicePreviewSize
+  const toggle = items.length > previewSize
     ? `<button type="button" class="service-toggle" aria-controls="service-list" aria-expanded="false"
-        data-limit="${servicePreviewSize}" hidden>Show all ${items.length} services</button>`
+        data-limit="${previewSize}" hidden>Show all ${items.length} services</button>`
     : '';
   return `<div class="lab-services" data-system="services">
     <ol id="service-list" role="list" aria-label="${escape(tab)}">${rows.join('\n')}</ol>${toggle}
@@ -97,7 +97,14 @@ function hardware(lab) {
 
 export function render(template, data) {
   const lab = data.homelab;
+  const heading = data.profile.heading.split(/\r?\n/).map(escape);
+  heading[heading.length - 1] = `<span>${heading.at(-1)}</span>`;
   const slots = {
+    profileHeading: heading.join('<br>'),
+    profileIntro: escape(data.profile.intro),
+    profileFocus: escape(data.profile.focus),
+    profileRole: escape(data.profile.role),
+    profileTags: escape(data.profile.tags),
     projects: data.projects.map(project).join('\n          '),
     tabs: data.projects
       .map(
