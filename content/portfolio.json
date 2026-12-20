@@ -10,10 +10,10 @@
     },
     {
       "title": "CNC tools for VS Code",
-      "description": "An editor extension that flags NC syntax errors while you work, without switching to a separate application.",
+      "description": "VS Code extension that flags NC syntax and configuration errors while you work, without switching to a separate application.",
       "stack": "JavaScript · TypeScript",
-      "visibility": "private",
-      "art": "extension"
+      "visibility": "confidential",
+      "art": "document"
     },
     {
       "title": "Stonkarr",
@@ -42,7 +42,7 @@
   "career": [
     {
       "title": "Automation software developer",
-      "description": "I program and commission linear gantries and robots, mainly with Siemens controls. I also connect machines to manufacturing execution systems (MES). Sometimes I travel to customers in Europe and US.",
+      "description": "I program and develope software architecture for linear gantries and automation in general, mainly with Siemens controls. I also connect machines to manufacturing execution systems (MES). Sometimes I travel to customers in Europe and US.",
       "kind": "Experience",
       "period": "2022 — Present",
       "organization": "Liebherr Automation Systems · Germany"
@@ -84,12 +84,12 @@
     },
     {
       "title": "NC programming",
-      "description": "I designed the NC architecture and wrote motion programs for linear gantries with Siemens SINUMERIK 840D NCUs. I configured drives and set their parameters.",
+      "description": "I design the NC architecture and write motion programs for linear gantries with Siemens SINUMERIK 840D NCUs. I also configure drives and  their parameters.",
       "level": 5
     },
     {
       "title": "HMI design",
-      "description": "Operator screens and machine controls built with Siemens tools.",
+      "description": "Operator screens and machine controls built with Siemens tools as well as extended screens with Qt.",
       "level": 4
     },
     {
@@ -114,12 +114,12 @@
     },
     {
       "title": "Databases",
-      "description": "Working with SQL to organize, query and update application data.",
+      "description": "Working with SQL to organize, query and update application data. Experienced with sqlite, MongoDB, MariaDB and a little PostgreSQL and InfluxDB",
       "level": 3
     },
     {
       "title": "JavaScript & TypeScript",
-      "description": "NC editor extensions and interactive web interfaces.",
+      "description": "VS Code extensions and interactive web interfaces.",
       "level": 2
     },
     {

@@ -36,16 +36,16 @@
         "purpose": "File sync across devices"
       },
       {
-        "name": "Jellyfin",
-        "purpose": "Streaming my media library"
-      },
-      {
         "name": "Immich",
-        "purpose": "Photo and video library"
+        "purpose": "Photo and video backup library"
       },
       {
         "name": "Kimai",
         "purpose": "Project time tracking"
+      },
+      {
+        "name": "Jellyfin",
+        "purpose": "Streaming my media library"
       },
       {
         "name": "Uptime Kuma",
@@ -97,7 +97,7 @@
     "tab": "Unraid",
     "title": "Unraid · 12U rack",
     "caption": "Intel Core i3-13100 · 4 × 4 TB WD Red · 2 × 1 TB NVMe SSD",
-    "watts": 20,
+    "watts": 25,
     "parts": [
       {
         "label": "Rack",
