@@ -64,6 +64,10 @@ test('local assets, no tracking, navigation, both themes, legal notices and alwa
   await audit(page);
   await page.locator('.theme').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  // Measure the actual light theme after foreground and background colors settle.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((animation) => animation instanceof CSSTransition)
+    .map((animation) => animation.finished.catch(() => {}))));
   await audit(page);
   await page.locator('nav a[href="#skills"]').click();
   await expect(page.locator('.skill')).toHaveCount(12);
@@ -151,13 +155,19 @@ test('mobile menu, touch, swipe and short viewports', async ({ browser, browserN
   await page.locator('nav a[href="#projects"]').tap();
   await expect(page.locator('nav')).toBeHidden();
   if (browserName === 'chromium') {
+    // Wait for the navigation to settle before swiping inside the active card.
+    const card = page.locator('.project:visible');
+    await expect(card).toBeInViewport();
+    await card.tap({ trial: true });
+    const box = await card.boundingBox();
+    const y = box.y + box.height / 2;
     const session = await context.newCDPSession(page);
     for (const [type, x] of [
       ['touchStart', 302],
       ['touchMove', 90],
       ['touchEnd', 0],
     ]) {
-      await session.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 615 }] : [] });
+      await session.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y }] : [] });
     }
     await expect(page.locator('.project:visible')).toHaveId('project-2');
   }

@@ -15,6 +15,22 @@ Uploads are re-encoded as WebP without embedded metadata. Uploading creates a fi
 
 The editor listens only on IPv4 loopback, checks host and origin and uses a per-process request token for writes. Any user who can access that local service can edit the site. Use it on a trusted computer. Never forward port 4174, add it to a reverse proxy or publish the checkout. The editor needs no access to the NAS.
 
+## Automatic publication
+
+The [publish workflow](../.github/workflows/deploy.yml) runs on pushes to `master`. A GitHub-hosted job checks the branch tip, audits the npm lockfile, runs the unit tests and builds the site without installing packages. It uploads only `dist/` for seven days. The production job requires the original repository, the owner's account, a protected `master` and the artifact ID from that build. Pull requests and manual dispatches have no deployment trigger.
+
+The NAS job has no GitHub token permissions. It downloads that run's artifact to a fresh temporary directory, fails on a digest mismatch and checks the file types and paths in both trees before syncing to `/deploy`. It never checks out the source or runs the site's scripts. The sync removes stale website files. Keep backups and server configuration outside this directory. When adding a public file type, update both the workflow and [Nginx allowlist](../deploy/portfolio.inc).
+
+**Treat the runner as a separate security boundary.** [GitHub advises against self-hosted runners for public repositories](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners). The registration applies to the repository. A different workflow could target the same runner without using the production environment or the checks above. Only approve external workflow runs after reviewing the exact changes and all scripts they would execute. Never approve a fork job that targets the NAS. Before adding other writers, move deployment to a private, isolated controller or a NAS-side artifact fetcher.
+
+### Unraid checklist
+
+- Use a dedicated, updated Linux x64 runner with Bash, GNU find and rsync installed in the image. Keep the runner process unprivileged. Disable privileged mode, host networking, host PID access and published ports. Never expose the [Docker socket or API](https://docs.docker.com/engine/security/#docker-daemon-attack-surface), a personal access token, SSH keys, other shares or Unraid configuration to jobs.
+- Map only the site's dedicated directory to `/deploy` with write access. Give Nginx a [read-only mount](https://docs.docker.com/engine/storage/bind-mounts/#use-a-read-only-bind-mount) of the same files. Keep runner state and its work directory isolated from other workloads. Prefer a fresh disposable runner or a dedicated VM. Retire the old work directory when rebuilding the runner.
+- Block access from the runner to the host management interface, LAN services, other containers and private VPN networks. Enforce this outside the job with firewall rules. Permit required DNS and [outgoing GitHub traffic](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#accessible-domains-by-function), including artifact storage. A Docker bridge by itself does not enforce this policy.
+- In GitHub, keep `master` protected from deletion and force pushes, restrict the `production` environment to the branch `master` and require approval for every outside contributor's fork workflows. Keep the owner account protected by two-factor authentication. See the [security policy](../SECURITY.md).
+- Install changes to the Nginx configuration separately as described below. A push only updates website files. After an interrupted upload, check the volume before retrying. Re-run all jobs only for the current branch tip. For rollback, revert the change in Git and push the resulting new commit.
+
 ## Nginx on Unraid
 
 1. Run `npm run build` after source changes. The output is intended for the root of `https://polohub.de/`. A build replaces the generated `dist/` directory.

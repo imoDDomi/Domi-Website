@@ -1,8 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+test('the vendored Three.js module matches the reviewed npm release', async () => {
+  // npm three@0.170.0, package/build/three.module.min.js, with Git line endings normalized.
+  const module = await readFile('assets/vendor/three.module.min.js', 'utf8');
+  const hash = createHash('sha256').update(module.replaceAll('\r\n', '\n')).digest('hex');
+  assert.equal(hash, '08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7');
+});
 
 async function isolatedBuild(mutate) {
   const sandbox = await mkdtemp(join(process.cwd(), '.build-unit-'));

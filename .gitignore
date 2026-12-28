@@ -5,4 +5,11 @@ test-results/
 playwright-report/
 *.tmp
 .env*
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+.runner
+.credentials*
 .DS_Store

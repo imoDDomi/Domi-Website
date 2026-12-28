@@ -1,41 +1,116 @@
-name: Deploy to Unraid Nginx
+name: Publish static site
 
 on:
   push:
     branches: [master]
-  workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: deploy-polohub
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    runs-on: [self-hosted, unraid-polohub]
+  build:
+    name: Test and build
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Run unit tests
-        run: node --test tests/*.test.js
-
-      - name: Build static site
-        run: node scripts/build.js
-
-      - name: Sync dist/ to Nginx volume
+      - name: Require the current master commit, including on reruns
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ ! -d /deploy ]; then
-            echo "Mount /deploy fehlt im Runner-Container." >&2
-            exit 1
-          fi
-          command -v rsync >/dev/null || (apt-get update -qq && apt-get install -y -qq rsync)
-          rsync -a --delete --delay-updates dist/ /deploy/
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+          test "$head_sha" = "$GITHUB_SHA"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # The static build and unit tests need no third-party packages.
+      - run: npm audit --ignore-scripts --audit-level=high
+      - run: node --test tests/*.test.js
+      - run: node scripts/build.js
+
+      - name: Save the static release
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 7
+
+  deploy:
+    name: Publish static files
+    needs: build
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/master' && github.ref_protected &&
+      github.repository_id == '1496645413' && github.repository_owner_id == '104561929' &&
+      github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner &&
+      needs.build.outputs.artifact_id != ''
+    environment: production
+    runs-on: [self-hosted, Linux, X64, unraid-polohub]
+    timeout-minutes: 3
+    permissions: {}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Never check out the repository, install packages or run build output here.
+      - name: Check the dedicated site mount and allocate a fresh directory
+        id: staging
+        run: |
+          set -euo pipefail
+          command -v rsync >/dev/null
+          [[ -d /deploy && -w /deploy && ! -L /deploy ]]
+          grep -q ' /deploy ' /proc/self/mountinfo
+          staging=$(mktemp -d "$RUNNER_TEMP/portfolio.XXXXXXXX")
+          echo "path=$staging" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ steps.staging.outputs.path }}
+
+      - name: Publish only regular website files
+        working-directory: ${{ steps.staging.outputs.path }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          for file in index.html impressum.html datenschutz.html robots.txt LICENSE \
+            licenses/{three-MIT,manrope-OFL,jetbrains-mono-OFL}.txt assets/main-3d.*.{css,js}; do
+            [[ -f "$file" && -s "$file" ]]
+          done
+          # Fail before rsync if the archive or destination contains unexpected data.
+          validate_tree() {
+            find "$1" -mindepth 1 -printf '%y:%P\0' | while IFS= read -r -d '' entry; do
+              case "$entry" in
+                d:assets|d:assets/vendor|d:media|d:licenses) continue ;;
+                f:index.html|f:impressum.html|f:datenschutz.html|f:LICENSE|f:robots.txt) continue ;;
+              esac
+              [[ "$entry" =~ ^f:assets/(vendor/three\.module\.min|[a-z0-9-]+)\.[0-9a-f]{8}\.(css|js)$ ||
+                 "$entry" =~ ^f:assets/[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]{8}\.woff2$ ||
+                 "$entry" =~ ^f:media/[a-z0-9-]+\.(webp|svg|png)$ ||
+                 "$entry" =~ ^f:licenses/(three-MIT|manrope-OFL|jetbrains-mono-OFL)\.txt$ ]] || {
+                echo "Unexpected path or file type in the site directory." >&2
+                exit 1
+              }
+            done
+          }
+          validate_tree .
+          validate_tree /deploy
+          rsync --recursive --checksum --perms --chmod=D755,F644 \
+            --no-links --no-devices --no-specials --delay-updates --delete-delay ./ /deploy/

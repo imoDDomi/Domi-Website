@@ -25,8 +25,9 @@ async function body(req, limit) {
 
 async function upload(req, res) {
   const allowed = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/webp': 'webp' };
-  const expected = allowed[req.headers['content-type']];
-  if (!expected) throw new InputError('Choose a PNG, JPEG or WebP file.');
+  const type = req.headers['content-type'];
+  if (!Object.hasOwn(allowed, type)) throw new InputError('Choose a PNG, JPEG or WebP file.');
+  const expected = allowed[type];
   const input = await body(req, 5 * 1024 * 1024);
   let output;
   try {
@@ -98,7 +99,7 @@ async function save(req, res) {
 }
 
 export async function admin(req, res, path) {
-  if (path === '/preview/assets/main-3d.css') {
+  if (['GET', 'HEAD'].includes(req.method) && path === '/preview/assets/main-3d.css') {
     return file(res, fileURLToPath(new URL('../assets/main-3d.css', import.meta.url)));
   }
   if (path.startsWith('/preview/')) return preview(req, res, path.slice('/preview'.length));

@@ -10,6 +10,6 @@ I write control software for industrial gantries and build tools for automation 
 
 With Node.js 22.14+ run `npm ci`, then `npm run dev` for the [local site](http://127.0.0.1:4173/) or `npm run admin` for the [local editor](http://127.0.0.1:4174/). Run `npm run build` to recreate `dist/`.
 
-[Editing, tests and deployment](docs/DEPLOYMENT.md) · [Privacy checks](docs/PRIVACY.md) · [Asset credits](docs/CREDITS.md)
+[Editing, tests and deployment](docs/DEPLOYMENT.md) · [Security](SECURITY.md) · [Privacy checks](docs/PRIVACY.md) · [Asset credits](docs/CREDITS.md)
 
 [MIT](LICENSE) covers the original code. Personal content, images and [third-party assets](docs/CREDITS.md) have separate terms.

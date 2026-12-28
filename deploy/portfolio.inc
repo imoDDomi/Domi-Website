@@ -8,22 +8,25 @@ add_header X-Content-Type-Options nosniff always;
 add_header X-Frame-Options DENY always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
 add_header X-DNS-Prefetch-Control off always;
+add_header Cross-Origin-Opener-Policy same-origin always;
 
-location ~ ^/(?:admin|api|content|scripts|tests|deploy|[.]) { return 404; }
-# Keep HTML uncached so deploys immediately reference new content-hashed assets.
-# Using expires (instead of add_header) preserves all security headers above.
-location ~* \.html$ {
-    limit_except GET { deny all; }
+# Only serve the public build layout, even if an extra file reaches the volume.
+if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+location = / {
+    expires -1;
+    try_files /index.html =404;
+}
+location ~ ^/(index|impressum|datenschutz)\.html$ {
     expires -1;
     try_files $uri =404;
 }
-location ~* "^/assets/.+(?:\.[0-9a-f]{8}\.(?:css|js)|-[A-Za-z0-9_-]{8}\.woff2)$" {
-    limit_except GET { deny all; }
+# Using expires (instead of add_header) preserves all security headers above.
+location ~ "^/assets/(?:(?:vendor/three\.module\.min|[a-z0-9-]+)\.[0-9a-f]{8}\.(?:css|js)|[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.woff2)$" {
     expires 1y;
     try_files $uri =404;
 }
-location = /LICENSE { default_type text/plain; }
-location / {
-    limit_except GET { deny all; }
-    try_files $uri $uri/ =404;
+location ~ ^/(?:media/[a-z0-9-]+\.(?:webp|svg|png)|licenses/(?:three-MIT|manrope-OFL|jetbrains-mono-OFL)\.txt|robots\.txt)$ {
+    try_files $uri =404;
 }
+location = /LICENSE { default_type text/plain; try_files $uri =404; }
+location / { return 404; }

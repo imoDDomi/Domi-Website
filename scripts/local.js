@@ -38,6 +38,8 @@ export function localServer(handler) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
@@ -49,13 +51,18 @@ export function localServer(handler) {
       req.socket.remoteAddress !== '127.0.0.1' ||
       headers.host !== host ||
       (headers.origin && headers.origin !== origin) ||
+      (headers['sec-fetch-site'] && !['same-origin', 'none'].includes(headers['sec-fetch-site'])) ||
       Object.keys(headers).some((h) => h === 'forwarded' || h.startsWith('x-forwarded-')) ||
       (req.method !== 'GET' && req.method !== 'HEAD' && headers.origin !== origin)
     ) {
       return send(res, 403, 'Local requests only.');
     }
+    const url = URL.parse(req.url, origin);
+    if (!url || url.origin !== origin || !req.url.startsWith('/') || req.url.startsWith('//')) {
+      return send(res, 400, 'Invalid local URL.');
+    }
     try {
-      await handler(req, res, new URL(req.url, origin).pathname);
+      await handler(req, res, url.pathname);
     } catch (error) {
       if (error.code === 'ENOENT') return send(res, 404, 'Not found');
       if (error instanceof InputError) return send(res, 400, error.message);
